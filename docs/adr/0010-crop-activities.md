@@ -65,7 +65,7 @@ What the official files say, read in the maintainer's copy ([ADR 0004](0004-offi
 
 - **The four kinds are exported as CSV files:** `cambios-de-cultivo.csv`, `siembra.csv`, `labores.csv` and `cosecha.csv`, after the files of the printed logbook's tables. Changes of crop come in date order, then as given; the activities in date order, then by identifier.
 - **The printed logbook doesn't have them.** It is the logbook of RD 1311/2012, Annex III, Part I ([ADR 0006](0006-printable-logbook-as-html.md)), which doesn't ask for them.
-- **Both still come from one tabulation.** Each table says whether the printed logbook has it, and the HTML renderer leaves out those that it doesn't. [ADR 0007](0007-csv-export.md)'s rule becomes: every table of the printed logbook is a CSV file with the same cells, and the export may have more.
+- **Both still come from one tabulation.** It has the printed logbook's tables, which both renderers format, and the export's further tables, which only the CSV renderer asks for, so printing never builds them. [ADR 0007](0007-csv-export.md)'s rule becomes: every table of the printed logbook is a CSV file with the same cells, and the export may have more.
 
 ### Tests
 
@@ -85,7 +85,7 @@ What the official files say, read in the maintainer's copy ([ADR 0004](0004-offi
 - **A machine's duration as a whole number in the model:** no `NOT_REPRESENTABLE` to handle. Real durations are fractions of an hour per hectare, the descriptor gives them two decimals, and the model outlives this version of the schema.
 - **Enforcing Anexo V's exclusions between quantities:** closer to one official file, against another. See the model's decision above.
 - **The cover rule as a rule of the model:** one place for it. A treatment or a harvest on covered and uncovered land in one go is a real event that the logbook should hold; it is this version of the document that can't.
-- **Printing the four tables:** one document with everything. The printed logbook is what an inspector reads against Annex III, and four more tables would lengthen it with what the regulation doesn't ask for there. Printing a table later costs one flag.
+- **Printing the four tables:** one document with everything. The printed logbook is what an inspector reads against Annex III, and four more tables would lengthen it with what the regulation doesn't ask for there. Printing a table later means moving it from one list to the other.
 - **Checking that an activity's delimitations share a crop:** the descriptor asks for it. The library doesn't know the crop of a delimitation the register holds, so the check would cover only declared ones and promise more than it does.
 
 ## Consequences

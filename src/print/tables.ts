@@ -2,8 +2,9 @@
  * The logbook as tables ([ADR 0006](../../docs/adr/0006-printable-logbook-as-html.md),
  * [ADR 0007](../../docs/adr/0007-csv-export.md)): which columns each kind of
  * record has, what each cell says and in what order the records come. The
- * HTML and CSV renderers only format these tables. Text is unescaped here;
- * each renderer escapes it for its own format.
+ * HTML and CSV renderers only format these tables, and the CSV renderer also
+ * those of {@link tabulateExports}. Text is unescaped here; each renderer
+ * escapes it for its own format.
  */
 import { type CatalogueName, type Catalogues, codeKey, readCatalogues } from "../catalogues.ts";
 import type { Result } from "../issues.ts";
@@ -43,12 +44,6 @@ export interface Table {
   readonly title: string;
   readonly headers: readonly string[];
   readonly rows: readonly (readonly Cell[])[];
-  /**
-   * Whether the printed logbook has the table. It prints what RD 1311/2012,
-   * Annex III, Part I asks for; the other tables are exported only
-   * ([ADR 0010](../../docs/adr/0010-crop-activities.md)).
-   */
-  readonly printed: boolean;
 }
 
 /** The whole logbook, as tables. */
@@ -306,7 +301,6 @@ function holdingRows(h: Logbook["holding"], l: Labeller): ReadonlyArray<readonly
 
 function delimitationsTable(records: readonly CropDelimitation[], l: Labeller): Table {
   return {
-    printed: true,
     file: "parcelas-declaradas",
     title: "Parcelas declaradas por la explotación",
     headers: [
@@ -588,16 +582,17 @@ function fieldOperationRow(o: FieldOperation, l: Labeller): Cell[] {
 }
 
 /**
- * The tables the CUE document has and Annex III doesn't ask for: exported as
- * CSV, and left out of the printed logbook.
+ * The tables of what the CUE document holds and RD 1311/2012, Annex III,
+ * Part I doesn't ask for. They are exported as CSV, and aren't part of the
+ * printed logbook ([ADR 0010](../../docs/adr/0010-crop-activities.md)).
  */
-function exportedTables(logbook: Logbook, l: Labeller): Table[] {
+export function tabulateExports(logbook: Logbook, l: Labeller): Table[] {
   const table = (
     file: string,
     title: string,
     headers: readonly string[],
     rows: readonly (readonly Cell[])[],
-  ): Table => ({ file, title, headers, rows, printed: false });
+  ): Table => ({ file, title, headers, rows });
   // Changes of crop have no identifier: by date, then in the order given,
   // which a sort keeps for equal dates.
   const changes = [...(logbook.cropChanges ?? [])].sort((a, b) => compareDates(a.from, b.from));
@@ -646,14 +641,17 @@ function exportedTables(logbook: Logbook, l: Labeller): Table[] {
   ];
 }
 
-/** The logbook as tables: the holding, then one table per kind of record. */
+/**
+ * The printed logbook as tables: the holding, then one table per kind of
+ * record that Annex III, Part I asks for.
+ */
 export function tabulate(logbook: Logbook, l: Labeller): Tabulated {
   const table = (
     file: string,
     title: string,
     headers: readonly string[],
     rows: readonly (readonly Cell[])[],
-  ): Table => ({ file, title, headers, rows, printed: true });
+  ): Table => ({ file, title, headers, rows });
   const tables: Table[] = [
     table(
       "tratamientos",
@@ -777,7 +775,6 @@ export function tabulate(logbook: Logbook, l: Labeller): Tabulated {
     ),
   ];
   tables.unshift(...partA);
-  tables.push(...exportedTables(logbook, l));
   return {
     title: `Cuaderno de explotación ${logbook.holding.reaCode}`,
     holdingTitle: "A. Datos generales de la explotación",

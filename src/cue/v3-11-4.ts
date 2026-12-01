@@ -6,26 +6,37 @@
 import type { Issue, PathSegment } from "../issues.ts";
 import { type JsonValue, rawInteger, writeJson } from "../json.ts";
 import type {
+  Applicator,
   CoveredDgc,
   CropChange,
   CropDelimitation,
   DgcReference,
   DgcWithArea,
+  EnergyUse,
   Fertigation,
   Fertilisation,
   FertilisationPlan,
   FertiliserEquipment,
   FieldOperation,
+  Grazing,
   Harvest,
   Irrigation,
   Logbook,
   Machinery,
   NutrientShare,
+  PostHarvestTreatment,
+  PremisesTreatment,
+  Sale,
   SoilAnalysis,
+  SoilCover,
   Sowing,
+  TreatedSeedUse,
   Treatment,
+  TreatmentAdviser,
   TreatmentDgc,
   TreatmentEquipment,
+  TreatmentProduct,
+  TreatmentTargets,
 } from "../model.ts";
 
 type JsonObject = { readonly [key: string]: JsonValue };
@@ -99,6 +110,15 @@ const treatmentDgc = (dgc: TreatmentDgc): JsonObject =>
 const listObject = (key: string, list: readonly number[] | undefined): JsonObject | undefined =>
   list === undefined || list.length === 0 ? undefined : { [key]: list };
 
+/** `ProblematicaFito`, with the kinds of problem the block takes, which the model already limits. */
+const targets = (t: TreatmentTargets): JsonObject =>
+  object([
+    ["Enfermedades", listObject("TipoEnfermedad", t.diseases)],
+    ["ArtropodosGasteropodos", listObject("TipoPlaga", t.pests)],
+    ["MalasHierbas", listObject("TipoMalaHierba", t.weeds)],
+    ["ReguladoresOtros", listObject("TipoRegulador", t.regulators)],
+  ]);
+
 const treatmentEquipment = (e: TreatmentEquipment): JsonObject =>
   object([
     ["NumROMA", e.roma],
@@ -127,15 +147,7 @@ const treatment = (t: Treatment): JsonObject =>
       t.coverActivity === undefined ? undefined : t.coverActivity === "maintenance" ? 0 : 1,
     ],
     ["DGCs", t.dgcs.map(treatmentDgc)],
-    [
-      "ProblematicaFito",
-      object([
-        ["Enfermedades", listObject("TipoEnfermedad", t.targets.diseases)],
-        ["ArtropodosGasteropodos", listObject("TipoPlaga", t.targets.pests)],
-        ["MalasHierbas", listObject("TipoMalaHierba", t.targets.weeds)],
-        ["ReguladoresOtros", listObject("TipoRegulador", t.targets.regulators)],
-      ]),
-    ],
+    ["ProblematicaFito", targets(t.targets)],
     ["Justificaciones", codes("JustAct", t.justifications)],
     [
       "OtrasActuacionesFito",
@@ -426,6 +438,154 @@ const fieldOperation = (o: FieldOperation): JsonObject =>
     ["DGCs", o.dgcs.map(coveredDgc)],
   ]);
 
+/** A product of a treatment away from the land, or of treated seed. */
+const product = (p: Omit<TreatmentProduct, "tradeName">): JsonObject =>
+  object([
+    ["TipoProducto", p.type],
+    ["NumRegistro", p.registrationNumber],
+    ["MateriaActiva", p.activeSubstance],
+    ["Dosis", p.dose],
+    ["Cantidad", p.quantity],
+    ["Unidad", p.unit],
+  ]);
+
+const applicator = (a: Applicator): JsonObject =>
+  object([
+    ["AplicadorEmpresa", { NumROPO: a.ropo }],
+    [
+      "EquipoAplicador",
+      object([
+        ["NumROMA", a.equipment.roma],
+        ["NumREGANIP", a.equipment.reganip],
+        ["EquipoPropio", a.equipment.own],
+        ["IdEquipoAplicador", a.equipment.unregisteredId],
+      ]),
+    ],
+  ]);
+
+/** `AsesorValidacion` away from the land: the same fields as a treatment's, in another order. */
+const adviser = (a: TreatmentAdviser | undefined): JsonObject | undefined =>
+  a === undefined
+    ? undefined
+    : object([
+        ["NumROPO", a.ropo],
+        ["Fecha", cueDate(a.date)],
+        ["Validacion", a.validated],
+        ["Observaciones", a.notes],
+        ["Confirmacion", a.confirmed],
+        ["Contrato", a.contract],
+      ]);
+
+const treatedSeedUse = (u: TreatedSeedUse): JsonObject =>
+  object([
+    ["IdAjenaSemillaTrat", u.id],
+    ["Borrar", u.deleted],
+    ["Tratamiento", u.treatment],
+    ["Fecha", cueDate(u.date)],
+    ["Producto", u.crop],
+    ["NumeroLote", u.lot],
+    ["Cantidad", u.quantity],
+    ["ProductosFito", u.products?.map(product)],
+    ["Eficacia", u.efficacy],
+    ["Observaciones", u.notes],
+  ]);
+
+const postHarvestTreatment = (t: PostHarvestTreatment): JsonObject =>
+  object([
+    ["IdAjenaTratamPostco", t.id],
+    ["Borrar", t.deleted],
+    ["FechaActuacion", cueDate(t.date)],
+    ["ProductoVegetal", t.product],
+    ["Cantidad", t.quantity],
+    ["ProblematicaFito", targets(t.targets)],
+    ["Justificaciones", codes("JustAct", t.justifications)],
+    ["ProductosFito", t.products.map(product)],
+    ["IdentificadorAplicador", t.applicators.map(applicator)],
+    ["AsesorValidacion", adviser(t.adviser)],
+    ["Eficacia", t.efficacy],
+    ["Observaciones", t.notes],
+  ]);
+
+const premisesTreatment = (t: PremisesTreatment): JsonObject =>
+  object([
+    ["IdAjenaTratamEdif", t.id],
+    ["Borrar", t.deleted],
+    [
+      "Edificaciones",
+      t.buildings.map((b) =>
+        object([
+          ["IdEdificacion", b.building],
+          ["Volumen", b.volume],
+          ["Unidad", b.unit],
+        ]),
+      ),
+    ],
+    ["FechaActuacion", cueDate(t.date)],
+    ["ProblematicaFito", targets(t.targets)],
+    ["Justificaciones", codes("JustAct", t.justifications)],
+    ["ProductosFito", t.products.map(product)],
+    ["IdentificadorAplicador", t.applicators.map(applicator)],
+    ["AsesorValidacion", adviser(t.adviser)],
+    ["Eficacia", t.efficacy],
+    ["Observaciones", t.notes],
+  ]);
+
+const soilCover = (c: SoilCover): JsonObject =>
+  object([
+    ["IdAjenaCubierta", c.id],
+    ["Borrar", c.deleted],
+    ["FecEstablecimientoCub", cueDate(c.establishedOn)],
+    ["AnchuraCubierta", c.width],
+    ["AnchuraLibreProy", c.freeCanopyWidth],
+    ["TipoCobertura", c.type],
+    ["DGCs", c.dgcs.map((dgc) => object(dgcKeys(dgc)))],
+  ]);
+
+const grazing = (g: Grazing): JsonObject =>
+  object([
+    ["IdAjenaPastoreo", g.id],
+    ["Borrar", g.deleted],
+    ["FechaInicio", cueDate(g.start)],
+    ["FechaFin", cueDate(g.end)],
+    ["AnimalesTerceros", g.thirdPartyAnimals],
+    ["AnimalesPropios", g.ownAnimals],
+    [
+      "Animales",
+      g.animals?.map((a) =>
+        object([
+          ["REGA", a.rega],
+          ["Numero", a.count],
+          ["Especie", a.species],
+        ]),
+      ),
+    ],
+    ["DGCs", g.dgcs.map(coveredDgc)],
+  ]);
+
+const sale = (v: Sale): JsonObject =>
+  object([
+    ["IdAjenaVenta", v.id],
+    ["Borrar", v.deleted],
+    ["FechaInicio", cueDate(v.start)],
+    ["FechaFin", cueDate(v.end)],
+    ["ProductoVegetal", v.product],
+    ["TipoVenta", v.kind === undefined ? undefined : v.kind === "marketed" ? 1 : 0],
+    ["Cantidad", v.quantity],
+    ["Unidad", v.unit],
+  ]);
+
+const energyUse = (e: EnergyUse): JsonObject =>
+  object([
+    ["IdAjenaEnergia", e.id],
+    ["Borrar", e.deleted],
+    ["FechaInicio", cueDate(e.start)],
+    ["FechaFin", cueDate(e.end)],
+    ["Cultivo", e.crop],
+    ["TipoEnergia", e.energyType],
+    ["Cantidad", e.quantity],
+    ["Unidad", e.unit],
+  ]);
+
 /** What version 3.11.4 requires, or can't hold, beyond the model's own rules. */
 function targetIssues(logbook: Logbook): Issue[] {
   const issues: Issue[] = [];
@@ -477,15 +637,30 @@ function targetIssues(logbook: Logbook): Issue[] {
       );
     }
   };
+  // The schema forbids, in some lists, two items that are written the same.
+  const identical = (
+    path: readonly PathSegment[],
+    recordId: number,
+    written: readonly JsonObject[] | undefined,
+    message: string,
+  ): void => {
+    const seen = new Set<string>();
+    written?.forEach((item, at) => {
+      const text = writeJson(item);
+      if (seen.has(text)) {
+        report("NOT_REPRESENTABLE", [...path, at], recordId, message);
+      }
+      seen.add(text);
+    });
+  };
   // The schema types a machine's duration as a whole number, though the
-  // descriptor gives it two decimals, and forbids two identical machines.
+  // descriptor gives it two decimals.
   const machinery = (
     kind: string,
     index: number,
     recordId: number,
     list: readonly Machinery[] | undefined,
   ): void => {
-    const seen = new Set<string>();
     list?.forEach((m, at) => {
       if (!Number.isInteger(m.duration)) {
         report(
@@ -495,18 +670,27 @@ function targetIssues(logbook: Logbook): Issue[] {
           "CUE 3.11.4's schema takes a machine's duration only as a whole number.",
         );
       }
-      const written = writeJson(machine(m));
-      if (seen.has(written)) {
-        report(
-          "NOT_REPRESENTABLE",
-          [kind, index, "machinery", at],
-          recordId,
-          "CUE 3.11.4's schema can't hold two identical machines in one activity; add the repetitions to one of them.",
-        );
-      }
-      seen.add(written);
     });
+    identical(
+      [kind, index, "machinery"],
+      recordId,
+      list?.map(machine),
+      "CUE 3.11.4's schema can't hold two identical machines in one activity; add the repetitions to one of them.",
+    );
   };
+  // Two products that differ only in their trade name are written the same.
+  const products = (
+    kind: string,
+    index: number,
+    recordId: number,
+    list: ReadonlyArray<Omit<TreatmentProduct, "tradeName">> | undefined,
+  ): void =>
+    identical(
+      [kind, index, "products"],
+      recordId,
+      list?.map(product),
+      "CUE 3.11.4's schema can't hold two products written the same in one activity; add their quantities.",
+    );
   logbook.treatments?.forEach((t, index) => {
     mixedCovers("treatments", index, t.id, t.dgcs);
   });
@@ -540,6 +724,26 @@ function targetIssues(logbook: Logbook): Issue[] {
   logbook.fieldOperations?.forEach((o, index) => {
     machinery("fieldOperations", index, o.id, o.machinery);
   });
+  logbook.treatedSeedUses?.forEach((u, index) => {
+    if (u.efficacy === undefined) {
+      report(
+        "REQUIRED_BY_TARGET",
+        ["treatedSeedUses", index, "efficacy"],
+        u.id,
+        "CUE 3.11.4's schema requires the efficacy (Eficacia) of a use of treated seed.",
+      );
+    }
+    products("treatedSeedUses", index, u.id, u.products);
+  });
+  logbook.postHarvestTreatments?.forEach((t, index) => {
+    products("postHarvestTreatments", index, t.id, t.products);
+  });
+  logbook.premisesTreatments?.forEach((t, index) => {
+    products("premisesTreatments", index, t.id, t.products);
+  });
+  logbook.grazings?.forEach((g, index) => {
+    mixedCovers("grazings", index, g.id, g.dgcs);
+  });
   logbook.soilAnalyses?.forEach((a, index) => {
     if (a.source === "laboratory" && a.material === undefined) {
       report(
@@ -564,16 +768,24 @@ export function renderCue3114(logbook: Logbook): {
   }
   const h = logbook.holding;
   const holdingData = object([
+    ["MedidaPreventivaCultural", codes("IdMedidaPreventCultural", logbook.preventiveMeasures)],
     ["AltaDGC", logbook.cropDelimitations?.map(cropDelimitation)],
     ["CambioCultivoDGC", logbook.cropChanges?.map(cropChange)],
   ]);
   const activities = object([
+    ["EnergiaUtilizada", logbook.energyUses?.map(energyUse)],
+    ["TratamientosPostCosecha", logbook.postHarvestTreatments?.map(postHarvestTreatment)],
+    ["TratamientosEdifInstalaciones", logbook.premisesTreatments?.map(premisesTreatment)],
     ["Cosecha", logbook.harvests?.map(harvest)],
     ["SiembraPlantacion", logbook.sowings?.map(sowing)],
+    ["UsoSemillaTratada", logbook.treatedSeedUses?.map(treatedSeedUse)],
     ["TratamFito", logbook.treatments?.map(treatment)],
     ["Fertilizacion", logbook.fertilisations?.map(fertilisation)],
     ["PlanAbonado", logbook.fertilisationPlans?.map(fertilisationPlan)],
+    ["DatosCubierta", logbook.soilCovers?.map(soilCover)],
+    ["Pastoreo", logbook.grazings?.map(grazing)],
     ["Analitica", analyses(logbook).map(soilAnalysis)],
+    ["ComercializacionVD", logbook.sales?.map(sale)],
     ["LaboresCulturales", logbook.fieldOperations?.map(fieldOperation)],
     ["Riego", logbook.irrigations?.map(irrigation)],
   ]);

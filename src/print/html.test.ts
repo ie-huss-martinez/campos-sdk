@@ -196,16 +196,38 @@ describe("renderLogbookHtml", () => {
       "Siembra y plantación",
       "Labores culturales",
       "Cosecha, recolección y siega",
+      "Medidas preventivas y culturales",
+      "Cubierta del suelo",
+      "Pastoreo",
+      "Cosecha comercializada y venta directa",
+      "Energía utilizada",
     ]) {
       expect(output).not.toContain(title);
     }
     expect(output).not.toContain("LOTE-2026-001");
-    expect(output.match(/<h2>/g)).toHaveLength(11);
+    expect(output.match(/<h2>/g)).toHaveLength(14);
+  });
+
+  it("prints section B's treatments away from the land, after those on it", () => {
+    const output = html(fullLogbook);
+    const titles = [
+      "B. Tratamientos fitosanitarios",
+      "B. Uso de semilla tratada",
+      "B. Tratamientos postcosecha",
+      "B. Tratamientos de edificaciones e instalaciones",
+      "C. Fertilización",
+    ].map((title) => output.indexOf(`<h2>${title}</h2>`));
+    expect(titles).toEqual([...titles].sort((a, b) => a - b));
+    expect(titles[0]).toBeGreaterThan(0);
+    expect(output).toContain("<td>Lote L-0001<br>2256,25 kg</td>");
+    expect(output).toContain("<td>Edificación 1001<br>Edificación 1002</td>");
+    expect(output).toContain("<td>850,5 5<br>Toda la edificación</td>");
+    expect(output).toContain("<td>30, 41250,5 kg</td>");
   });
 
   it("says so when a section has no records", () => {
     const output = html(minimalLogbook);
-    expect(output.match(/Sin registros\./g)).toHaveLength(9);
+    expect(output.match(/Sin registros\./g)).toHaveLength(12);
   });
 
   it("writes numbers with a decimal comma, and times and periods", () => {

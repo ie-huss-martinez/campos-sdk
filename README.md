@@ -18,8 +18,8 @@ npm install @hussmartinez/campos-sdk
 - **One document model** for a holding's logbook, covering RD 1311/2012,
   Annex III, Part I: the holding, its parcels and soil, plant-protection
   treatments, fertilisation, fertilisation plans and irrigation, with SIEX
-  catalogue codes. It also holds the crop activities of the CUE document:
-  sowings, harvests, field operations and changes of crop.
+  catalogue codes. It also holds every other block of the CUE document, from
+  sowings and harvests to grazing, sales and energy.
 - **Validation** that says which record and field breaks which rule, without
   repeating the rejected value. The one exception is an activity's own `id`,
   which every issue in that activity carries as `recordId`.
@@ -27,7 +27,7 @@ npm install @hussmartinez/campos-sdk
   technical documentation, document version 3.11.4), ready for a regional IUWS
   endpoint.
 - **A printable logbook** with the fields of Annex III, Part I, and **CSV files**
-  of the same tables and of the crop activities.
+  of the same tables and of the records the annex doesn't ask for.
 
 It is pure and has no runtime dependencies: no network calls, no storage and no
 framework. Sending the document to an administration is left to the
@@ -79,15 +79,18 @@ if (printed.ok) {
 `renderLogbookCsv` exports the same tables as CSV files, one per table, for
 spreadsheets set up for Spain: UTF-8 with a byte order mark, `;`-separated, every
 field quoted, and any field a spreadsheet would run as a formula kept as text.
-It also exports sowings, harvests, field operations and changes of crop, which
-Annex III doesn't ask for and the printed logbook leaves out.
+It also exports what Annex III doesn't ask for and the printed logbook leaves
+out: sowings, harvests, field operations, changes of crop, soil covers, grazing,
+sales, energy and preventive measures.
 
 The model covers all of RD 1311/2012, Annex III, Part I: the holding with its
 staff, advisers, water sources and equipment, its parcels and soil data, the crop
-delimitations it declares, plant-protection treatments, fertiliser
-applications, fertilisation plans and irrigations. Beyond the annex, it holds
-sowings and plantings, harvests and mowings, field operations and changes of
-crop, which the CUE document carries. Its fields are documented in
+delimitations it declares, plant-protection treatments on the land, of seed, of
+harvested products and of buildings, fertiliser applications, fertilisation
+plans and irrigations. Beyond the annex, it holds the rest of the CUE document
+3.11.4: sowings and plantings, harvests and mowings, field operations, changes
+of crop, soil covers, grazings, sales, energy and the holding's preventive
+measures. Its fields are documented in
 [`src/model.ts`](src/model.ts), each with the official CUE field it maps to.
 Catalogue snapshots are optional; the library checks the codes of every
 catalogue you pass and bundles none.

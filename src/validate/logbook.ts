@@ -21,12 +21,9 @@ import type {
   SoilHeavyMetals,
   StaffMember,
   Treatment,
-  TreatmentAdviser,
   TreatmentApplicator,
   TreatmentDgc,
   TreatmentEquipment,
-  TreatmentProduct,
-  TreatmentTargets,
   WaterSource,
 } from "../model.ts";
 import {
@@ -48,8 +45,25 @@ import {
   oneOf,
 } from "./common.ts";
 import { type Context, isRecord } from "./context.ts";
-import { cropChanges, fieldOperation, harvest, sowing } from "./crops.ts";
+import {
+  cropChanges,
+  energyUse,
+  fieldOperation,
+  grazing,
+  harvest,
+  sale,
+  soilCover,
+  sowing,
+} from "./crops.ts";
 import { dateOrder } from "./fields.ts";
+import {
+  adviser,
+  postHarvestTreatment,
+  premisesTreatment,
+  product,
+  targetsOf,
+  treatedSeedUse,
+} from "./protection.ts";
 import {
   bool,
   build,
@@ -67,6 +81,9 @@ import {
   textOf,
   time,
 } from "./read.ts";
+
+/** A treatment on the land may target any kind of problem. */
+const ALL_TARGETS = ["diseases", "pests", "weeds", "regulators"] as const;
 
 /** `ES` and 12 digits: REA and SIEX codes. */
 const HOLDING_CODE = /^ES\d{12}$/;
@@ -370,43 +387,6 @@ const fertiliserEquipment =
     });
   };
 
-const targets =
-  (check: Check) =>
-  (ctx: Context, value: unknown, path: Path): TreatmentTargets | undefined => {
-    const f = fieldsOf(ctx, value, path, ["diseases", "pests", "weeds", "regulators"]);
-    if (f === undefined) {
-      return undefined;
-    }
-    const diseases = optional(
-      f,
-      "diseases",
-      codeListOf(999, MAX_ITEMS, (code, codePath) => check("disease", code, codePath)),
-    );
-    const pests = optional(
-      f,
-      "pests",
-      codeListOf(999, MAX_ITEMS, (code, codePath) => check("pest", code, codePath)),
-    );
-    const weeds = optional(
-      f,
-      "weeds",
-      codeListOf(999, MAX_ITEMS, (code, codePath) => check("weed", code, codePath)),
-    );
-    const regulators = optional(
-      f,
-      "regulators",
-      codeListOf(999, MAX_ITEMS, (code, codePath) => check("growthRegulator", code, codePath)),
-    );
-    const total = [diseases, pests, weeds, regulators].reduce(
-      (sum, list) => sum + (list?.length ?? 0),
-      0,
-    );
-    if (total === 0) {
-      ctx.report("AT_LEAST_ONE", path, "Name at least one disease, pest, weed or regulator.");
-    }
-    return build<TreatmentTargets>({ diseases, pests, weeds, regulators });
-  };
-
 const otherMeasure =
   (check: Check) =>
   (ctx: Context, value: unknown, path: Path): OtherProtectionMeasure | undefined => {
@@ -435,41 +415,6 @@ const otherMeasure =
     });
   };
 
-const product =
-  (check: Check) =>
-  (ctx: Context, value: unknown, path: Path): TreatmentProduct | undefined => {
-    const f = fieldsOf(ctx, value, path, [
-      "type",
-      "tradeName",
-      "registrationNumber",
-      "activeSubstance",
-      "dose",
-      "quantity",
-      "unit",
-    ]);
-    if (f === undefined) {
-      return undefined;
-    }
-    if (countGiven(f, ["dose", "quantity"]) !== 1) {
-      ctx.report("EXACTLY_ONE", path, "Give either a dose or a quantity.");
-    }
-    const type = required(f, "type", intOf(9));
-    check("productType", type, [...path, "type"]);
-    const activeSubstance = optional(f, "activeSubstance", intOf(99_999));
-    check("exceptionalAuthorisation", activeSubstance, [...path, "activeSubstance"]);
-    const unit = required(f, "unit", intOf(99));
-    check("unit", unit, [...path, "unit"]);
-    return build<TreatmentProduct>({
-      type,
-      tradeName: required(f, "tradeName", textOf(250)),
-      registrationNumber: optional(f, "registrationNumber", textOf(10)),
-      activeSubstance,
-      dose: optional(f, "dose", decimalOf(5, 3)),
-      quantity: optional(f, "quantity", decimalOf(6, 2)),
-      unit,
-    });
-  };
-
 const applicator =
   (check: Check) =>
   (ctx: Context, value: unknown, path: Path): TreatmentApplicator | undefined => {
@@ -482,28 +427,6 @@ const applicator =
       equipment: required(f, "equipment", treatmentEquipment(check)),
     });
   };
-
-const adviser = (ctx: Context, value: unknown, path: Path): TreatmentAdviser | undefined => {
-  const f = fieldsOf(ctx, value, path, [
-    "ropo",
-    "date",
-    "validated",
-    "confirmed",
-    "contract",
-    "notes",
-  ]);
-  if (f === undefined) {
-    return undefined;
-  }
-  return build<TreatmentAdviser>({
-    ropo: required(f, "ropo", textOf(14)),
-    date: optional(f, "date", date),
-    validated: optional(f, "validated", bool),
-    confirmed: optional(f, "confirmed", bool),
-    contract: optional(f, "contract", bool),
-    notes: optional(f, "notes", textOf(200)),
-  });
-};
 
 function treatment(
   ctx: Context,
@@ -565,7 +488,7 @@ function treatment(
         return undefined;
       }),
       dgcs: dgcList(f, treatmentDgc(check)),
-      targets: required(f, "targets", targets(check)),
+      targets: required(f, "targets", targetsOf(check, ALL_TARGETS)),
       justifications,
       otherMeasure: measure,
       products,
@@ -1049,6 +972,14 @@ export function readLogbook(
     "sowings",
     "harvests",
     "fieldOperations",
+    "preventiveMeasures",
+    "treatedSeedUses",
+    "postHarvestTreatments",
+    "premisesTreatments",
+    "soilCovers",
+    "grazings",
+    "sales",
+    "energyUses",
   ]);
   if (f === undefined) {
     return undefined;
@@ -1098,5 +1029,21 @@ export function readLogbook(
     sowings: records("sowings", sowing, "id"),
     harvests: records("harvests", harvest, "id"),
     fieldOperations: records("fieldOperations", fieldOperation, "id"),
+    // The measures are the holding's, with no date of their own to check a
+    // retired code against.
+    preventiveMeasures: optional(
+      f,
+      "preventiveMeasures",
+      codeListOf(99, MAX_ITEMS, (code, codePath) =>
+        checkCode(ctx, catalogues, "preventiveMeasure", code, codePath, undefined),
+      ),
+    ),
+    treatedSeedUses: records("treatedSeedUses", treatedSeedUse, "id"),
+    postHarvestTreatments: records("postHarvestTreatments", postHarvestTreatment, "id"),
+    premisesTreatments: records("premisesTreatments", premisesTreatment, "id"),
+    soilCovers: records("soilCovers", soilCover, "id"),
+    grazings: records("grazings", grazing, "id"),
+    sales: records("sales", sale, "id"),
+    energyUses: records("energyUses", energyUse, "id"),
   });
 }

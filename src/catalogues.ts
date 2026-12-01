@@ -86,6 +86,12 @@ export const CATALOGUE_NAMES = [
   "cropResidueDestination",
   /** "Tipo de labor". */
   "fieldOperationType",
+  /** "Medida preventiva / cultural", for integrated pest management. */
+  "preventiveMeasure",
+  /** "Tratamiento semilla". */
+  "seedTreatment",
+  /** "Especies animales", of the animals that graze. */
+  "animalSpecies",
 ] as const;
 
 /** The name of a catalogue the model's codes come from. */

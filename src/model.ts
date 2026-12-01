@@ -46,6 +46,26 @@ export interface Logbook {
   readonly harvests?: readonly Harvest[];
   /** Field operations, such as tillage, pruning and clearing (`LaboresCulturales`). */
   readonly fieldOperations?: readonly FieldOperation[];
+  /**
+   * The preventive and cultural measures the holding takes for integrated
+   * pest management (`MedidaPreventivaCultural.IdMedidaPreventCultural`).
+   * Catalogue `preventiveMeasure`.
+   */
+  readonly preventiveMeasures?: readonly number[];
+  /** Uses of treated seed (`UsoSemillaTratada`): RD 1311/2012, Annex III, Part I, B, e. */
+  readonly treatedSeedUses?: readonly TreatedSeedUse[];
+  /** Treatments of harvested plant products (`TratamientosPostCosecha`). */
+  readonly postHarvestTreatments?: readonly PostHarvestTreatment[];
+  /** Treatments of buildings and installations (`TratamientosEdifInstalaciones`). */
+  readonly premisesTreatments?: readonly PremisesTreatment[];
+  /** Soil covers (`DatosCubierta`). */
+  readonly soilCovers?: readonly SoilCover[];
+  /** Grazings (`Pastoreo`). */
+  readonly grazings?: readonly Grazing[];
+  /** Sales of the harvest, marketed or direct (`ComercializacionVD`). */
+  readonly sales?: readonly Sale[];
+  /** Energy used (`EnergiaUtilizada`). */
+  readonly energyUses?: readonly EnergyUse[];
 }
 
 /** The holding the logbook belongs to. */
@@ -733,4 +753,241 @@ export interface FieldOperation {
   readonly machinery?: readonly Machinery[];
   /** `DGCs`, at least one. */
   readonly dgcs: readonly CoveredDgc[];
+}
+
+/** A plant-protection product applied to seed (`UsoSemillaTratada.ProductosFito`). */
+export interface SeedTreatmentProduct {
+  /** `TipoProducto`. Catalogue `productType`. */
+  readonly type: number;
+  /** The trade name, up to 250 characters. Seed bought already treated may have none (Anexo V 3.11). Not part of the CUE document. */
+  readonly tradeName?: string;
+  /** `NumRegistro`, up to 10 characters. */
+  readonly registrationNumber?: string;
+  /** `MateriaActiva`, for an exceptional authorisation, up to 99999. Catalogue `exceptionalAuthorisation`. */
+  readonly activeSubstance?: number;
+  /** The volume or weight applied (`Cantidad`), two decimals. */
+  readonly quantity: number;
+  /** `Unidad`. Catalogue `unit`. */
+  readonly unit: number;
+}
+
+/**
+ * A use of treated seed (`UsoSemillaTratada`): seed bought treated, or
+ * treated on the holding or at a conditioning centre. RD 1311/2012, Annex
+ * III, Part I, B, e asks for the product used.
+ */
+export interface TreatedSeedUse {
+  /** `IdAjenaSemillaTrat`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `Tratamiento`. Catalogue `seedTreatment`. */
+  readonly treatment: number;
+  /** The date the seed was bought or treated (`Fecha`). */
+  readonly date: string;
+  /** The crop of the seed (`Producto`). Catalogue `crop`. */
+  readonly crop: number;
+  /** The lot of the seed bought (`NumeroLote`), up to 10 characters. */
+  readonly lot?: string;
+  /** Kilograms of seed bought or treated (`Cantidad`), two decimals. */
+  readonly quantity: number;
+  /** The products the seed was treated with. */
+  readonly products?: readonly SeedTreatmentProduct[];
+  /** `Eficacia`. Catalogue `efficacy`. The CUE 3.11.4 schema requires it. */
+  readonly efficacy?: number;
+  /** `Observaciones`, up to 150 characters. */
+  readonly notes?: string;
+}
+
+/** Equipment that applied a treatment away from the land, identified by exactly one of its registrations or the holding's own name for it. */
+export interface ApplicatorEquipment {
+  /** ROMA registration (`NumROMA`), up to 12 characters. */
+  readonly roma?: string;
+  /** REGANIP registration (`NumREGANIP`), up to 12 characters. */
+  readonly reganip?: string;
+  /** Owned by the holding (`EquipoPropio`). */
+  readonly own?: boolean;
+  /** Name of equipment that can't be registered (`IdEquipoAplicador`), up to 50 characters. */
+  readonly unregisteredId?: string;
+}
+
+/** Who applied a treatment away from the land, and with what (`IdentificadorAplicador`). */
+export interface Applicator {
+  /** The applicator's ROPO registration (`AplicadorEmpresa.NumROPO`), up to 14 characters. */
+  readonly ropo: string;
+  readonly equipment: ApplicatorEquipment;
+}
+
+/** A plant-protection product applied to a harvested product (`TratamientosPostCosecha.ProductosFito`). */
+export interface PostHarvestProduct {
+  /** `TipoProducto`. Catalogue `productType`. */
+  readonly type: number;
+  /** The trade name as applied: RD 1311/2012, Annex III, Part I, B, g. Up to 250 characters. Not part of the CUE document. */
+  readonly tradeName: string;
+  /** `NumRegistro`, up to 10 characters. */
+  readonly registrationNumber?: string;
+  /** `MateriaActiva`, for an exceptional authorisation, up to 99999. Catalogue `exceptionalAuthorisation`. */
+  readonly activeSubstance?: number;
+  /** The volume or weight applied (`Cantidad`), two decimals. */
+  readonly quantity: number;
+  /** `Unidad`. Catalogue `unit`. */
+  readonly unit: number;
+}
+
+/** The problems a post-harvest treatment targets. At least one code in all. */
+export type PostHarvestTargets = Pick<TreatmentTargets, "diseases" | "pests" | "regulators">;
+
+/** A treatment of a harvested plant product (`TratamientosPostCosecha`). */
+export interface PostHarvestTreatment {
+  /** `IdAjenaTratamPostco`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `FechaActuacion`. */
+  readonly date: string;
+  /** The product treated (`ProductoVegetal`). Catalogue `plantProduct`. */
+  readonly product: number;
+  /** Kilograms of the product treated (`Cantidad`), two decimals. */
+  readonly quantity: number;
+  readonly targets: PostHarvestTargets;
+  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. */
+  readonly justifications: readonly number[];
+  /** At least one. */
+  readonly products: readonly PostHarvestProduct[];
+  /** At least one. */
+  readonly applicators: readonly Applicator[];
+  readonly adviser?: TreatmentAdviser;
+  /** `Eficacia`. Catalogue `efficacy`. */
+  readonly efficacy: number;
+  /** `Observaciones`, up to 150 characters. */
+  readonly notes?: string;
+}
+
+/** A building or installation that was treated (`Edificaciones`). */
+export interface TreatedBuilding {
+  /**
+   * The building's identifier (`IdEdificacion`), up to 10 digits. UNVERIFIED:
+   * where it comes from; Anexo V 3.11 calls the building "identificada en el
+   * REA", so the register's own identifier is expected.
+   */
+  readonly building: number;
+  /** The volume treated (`Volumen`), two decimals, when less than the whole building. */
+  readonly volume?: number;
+  /** `Unidad` of the volume: cubic or square metres. Catalogue `unit`. */
+  readonly unit?: number;
+}
+
+/** The problems a treatment of buildings targets. At least one code in all. */
+export type PremisesTargets = Pick<TreatmentTargets, "diseases" | "pests">;
+
+/** A treatment of buildings and installations (`TratamientosEdifInstalaciones`). */
+export interface PremisesTreatment {
+  /** `IdAjenaTratamEdif`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** At least one. */
+  readonly buildings: readonly TreatedBuilding[];
+  /** `FechaActuacion`. */
+  readonly date: string;
+  readonly targets: PremisesTargets;
+  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. */
+  readonly justifications: readonly number[];
+  /** At least one, each with a dose or a quantity. */
+  readonly products: readonly TreatmentProduct[];
+  /** At least one. */
+  readonly applicators: readonly Applicator[];
+  readonly adviser?: TreatmentAdviser;
+  /** `Eficacia`. Catalogue `efficacy`. */
+  readonly efficacy: number;
+  /** `Observaciones`, up to 150 characters. */
+  readonly notes?: string;
+}
+
+/** A soil cover on permanent crops (`DatosCubierta`). */
+export interface SoilCover {
+  /** `IdAjenaCubierta`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** The date the cover was established (`FecEstablecimientoCub`). */
+  readonly establishedOn: string;
+  /** The cover's width in metres (`AnchuraCubierta`), two decimals. */
+  readonly width?: number;
+  /** The width free of the canopy's projection, in metres (`AnchuraLibreProy`), two decimals. */
+  readonly freeCanopyWidth?: number;
+  /**
+   * `TipoCobertura`, up to 99. Catalogue `coverType`. UNVERIFIED: its width.
+   * Anexo VI's descriptor (3.11.4) gives it one digit here and two in the
+   * covers of a crop delimitation, from the same catalogue.
+   */
+  readonly type?: number;
+  /** `DGCs`, at least one. */
+  readonly dgcs: readonly DgcReference[];
+}
+
+/** The animals of one livestock farm and species that grazed (`Animales`). */
+export interface GrazingAnimals {
+  /** The livestock farm's REGA code (`REGA`), up to 14 characters. */
+  readonly rega: string;
+  /** How many (`Numero`), up to 10 digits. */
+  readonly count: number;
+  /** `Especie`. Catalogue `animalSpecies`. */
+  readonly species: number;
+}
+
+/** A grazing (`Pastoreo`). */
+export interface Grazing {
+  /** `IdAjenaPastoreo`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `FechaInicio`. */
+  readonly start: string;
+  /** `FechaFin`. */
+  readonly end: string;
+  /** Animals of others grazed (`AnimalesTerceros`). At least this or `ownAnimals` is true. */
+  readonly thirdPartyAnimals: boolean;
+  /** The holding's own animals grazed (`AnimalesPropios`). */
+  readonly ownAnimals: boolean;
+  readonly animals?: readonly GrazingAnimals[];
+  /** `DGCs`, at least one. */
+  readonly dgcs: readonly CoveredDgc[];
+}
+
+/** A sale of the harvest (`ComercializacionVD`). */
+export interface Sale {
+  /** `IdAjenaVenta`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `FechaInicio`. */
+  readonly start: string;
+  /** `FechaFin`. */
+  readonly end: string;
+  /** `ProductoVegetal`. Catalogue `plantProduct`. */
+  readonly product: number;
+  /** A sale of the marketed harvest (`TipoVenta` 1) or a direct sale (0). */
+  readonly kind?: "marketed" | "direct";
+  /** `Cantidad`, two decimals. */
+  readonly quantity: number;
+  /** `Unidad`. Catalogue `unit`. */
+  readonly unit: number;
+}
+
+/** Energy the holding used (`EnergiaUtilizada`). Only its identifier is compulsory. */
+export interface EnergyUse {
+  /** `IdAjenaEnergia`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `FechaInicio`. */
+  readonly start?: string;
+  /** `FechaFin`. */
+  readonly end?: string;
+  /** The crop the energy is attributed to (`Cultivo`). Catalogue `crop`. */
+  readonly crop?: number;
+  /**
+   * `TipoEnergia`, up to 999. Catalogue `energyType`. UNVERIFIED: Anexo VI's
+   * descriptor (3.11.4) calls it a catalogue of "detalles de tipos de
+   * energía"; FEGA publishes one energy catalogue, "Tipo de energía".
+   */
+  readonly energyType?: number;
+  /** `Cantidad`, two decimals. */
+  readonly quantity?: number;
+  /** `Unidad`, up to 999. Catalogue `unit`. */
+  readonly unit?: number;
 }

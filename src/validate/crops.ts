@@ -1,16 +1,23 @@
 /**
  * What is grown and done on the land: changes of crop, sowings and
  * plantings, harvests and mowings, and field operations
- * ([ADR 0010](../../docs/adr/0010-crop-activities.md)).
+ * ([ADR 0010](../../docs/adr/0010-crop-activities.md)); then soil covers,
+ * grazings, sales of the harvest and the energy used
+ * ([ADR 0011](../../docs/adr/0011-plant-protection-off-the-land-and-other-blocks.md)).
  */
 import type { Catalogues } from "../catalogues.ts";
 import type {
   CoveredDgc,
   CropChange,
+  EnergyUse,
   FieldOperation,
+  Grazing,
+  GrazingAnimals,
   Harvest,
   HarvestDgc,
   Machinery,
+  Sale,
+  SoilCover,
   Sowing,
 } from "../model.ts";
 import {
@@ -20,10 +27,12 @@ import {
   checker,
   DGC_REFERENCE_FIELDS,
   dgcList,
+  dgcReference,
   dgcReferenceFields,
   dgcWithArea,
   fieldsOf,
   listOf,
+  MAX_ID,
   MAX_ITEMS,
   MAX_RECORDS,
   oneOf,
@@ -346,6 +355,183 @@ export function fieldOperation(
       pruningResiduesLeftOnSoil: optional(f, "pruningResiduesLeftOnSoil", bool),
       machinery: optional(f, "machinery", machinery(check)),
       dgcs: dgcList(f, coveredDgc(check)),
+    });
+  });
+}
+
+export function soilCover(
+  ctx: Context,
+  catalogues: Catalogues,
+  value: unknown,
+  path: Path,
+): SoilCover | undefined {
+  const f = fieldsOf(ctx, value, path, [
+    "id",
+    "deleted",
+    "establishedOn",
+    "width",
+    "freeCanopyWidth",
+    "type",
+    "dgcs",
+  ]);
+  if (f === undefined) {
+    return undefined;
+  }
+  const { id, deleted } = activityHeader(f);
+  return ctx.withRecord(id, () => {
+    const establishedOn = required(f, "establishedOn", date);
+    const type = optional(f, "type", intOf(99));
+    checker(ctx, catalogues, establishedOn)("coverType", type, [...path, "type"]);
+    return build<SoilCover>({
+      id,
+      deleted,
+      establishedOn,
+      width: optional(f, "width", decimalOf(6, 2)),
+      freeCanopyWidth: optional(f, "freeCanopyWidth", decimalOf(6, 2)),
+      type,
+      dgcs: dgcList(f, dgcReference),
+    });
+  });
+}
+
+const grazingAnimals =
+  (check: Check) =>
+  (ctx: Context, value: unknown, path: Path): GrazingAnimals | undefined => {
+    const f = fieldsOf(ctx, value, path, ["rega", "count", "species"]);
+    if (f === undefined) {
+      return undefined;
+    }
+    const species = required(f, "species", intOf(9));
+    check("animalSpecies", species, [...path, "species"]);
+    return build<GrazingAnimals>({
+      rega: required(f, "rega", textOf(14)),
+      count: required(f, "count", intOf(MAX_ID)),
+      species,
+    });
+  };
+
+export function grazing(
+  ctx: Context,
+  catalogues: Catalogues,
+  value: unknown,
+  path: Path,
+): Grazing | undefined {
+  const f = fieldsOf(ctx, value, path, [
+    "id",
+    "deleted",
+    "start",
+    "end",
+    "thirdPartyAnimals",
+    "ownAnimals",
+    "animals",
+    "dgcs",
+  ]);
+  if (f === undefined) {
+    return undefined;
+  }
+  const { id, deleted } = activityHeader(f);
+  return ctx.withRecord(id, () => {
+    const { start, end } = activityDates(f);
+    const check = checker(ctx, catalogues, start);
+    const thirdPartyAnimals = required(f, "thirdPartyAnimals", bool);
+    const ownAnimals = required(f, "ownAnimals", bool);
+    if (thirdPartyAnimals === false && ownAnimals === false) {
+      ctx.report("AT_LEAST_ONE", path, "The animals are the holding's own, of others, or both.");
+    }
+    return build<Grazing>({
+      id,
+      deleted,
+      start,
+      end,
+      thirdPartyAnimals,
+      ownAnimals,
+      animals: optional(f, "animals", listOf(grazingAnimals(check), 0, MAX_ITEMS)),
+      dgcs: dgcList(f, coveredDgc(check)),
+    });
+  });
+}
+
+export function sale(
+  ctx: Context,
+  catalogues: Catalogues,
+  value: unknown,
+  path: Path,
+): Sale | undefined {
+  const f = fieldsOf(ctx, value, path, [
+    "id",
+    "deleted",
+    "start",
+    "end",
+    "product",
+    "kind",
+    "quantity",
+    "unit",
+  ]);
+  if (f === undefined) {
+    return undefined;
+  }
+  const { id, deleted } = activityHeader(f);
+  return ctx.withRecord(id, () => {
+    const { start, end } = activityDates(f);
+    const check = checker(ctx, catalogues, start);
+    const product = required(f, "product", intOf(9999));
+    check("plantProduct", product, [...path, "product"]);
+    const unit = required(f, "unit", intOf(99));
+    check("unit", unit, [...path, "unit"]);
+    return build<Sale>({
+      id,
+      deleted,
+      start,
+      end,
+      product,
+      kind: optional(f, "kind", oneOf(["marketed", "direct"])),
+      quantity: required(f, "quantity", decimalOf(8, 2)),
+      unit,
+    });
+  });
+}
+
+export function energyUse(
+  ctx: Context,
+  catalogues: Catalogues,
+  value: unknown,
+  path: Path,
+): EnergyUse | undefined {
+  const f = fieldsOf(ctx, value, path, [
+    "id",
+    "deleted",
+    "start",
+    "end",
+    "crop",
+    "energyType",
+    "quantity",
+    "unit",
+  ]);
+  if (f === undefined) {
+    return undefined;
+  }
+  const { id, deleted } = activityHeader(f);
+  return ctx.withRecord(id, () => {
+    const start = optional(f, "start", date);
+    const end = optional(f, "end", date);
+    dateOrder(ctx, start, end, [...path, "end"]);
+    // Codes are checked on the day the use starts or, without one, ends.
+    const check = checker(ctx, catalogues, start ?? end);
+    const crop = optional(f, "crop", intOf(9999));
+    check("crop", crop, [...path, "crop"]);
+    const energyType = optional(f, "energyType", intOf(999));
+    check("energyType", energyType, [...path, "energyType"]);
+    const unit = optional(f, "unit", intOf(999));
+    check("unit", unit, [...path, "unit"]);
+    return build<EnergyUse>({
+      id,
+      deleted,
+      start,
+      end,
+      crop,
+      energyType,
+      quantity: optional(f, "quantity", decimalOf(6, 2)),
+      unit,
     });
   });
 }

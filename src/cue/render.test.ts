@@ -99,7 +99,17 @@ const stops = (input: unknown): string[] =>
   );
 
 type Records = Array<Record<string, unknown>>;
-type Mutable = Record<"treatments" | "sowings" | "harvests" | "fieldOperations", Records>;
+type Mutable = Record<
+  | "treatments"
+  | "sowings"
+  | "harvests"
+  | "fieldOperations"
+  | "treatedSeedUses"
+  | "postHarvestTreatments"
+  | "premisesTreatments"
+  | "grazings",
+  Records
+>;
 const full = (): Mutable => copy(fullLogbook) as unknown as Mutable;
 
 describe("the vendored schema", () => {
@@ -175,14 +185,25 @@ describe("renderCue, version 3.11.4", () => {
       Justificaciones: [{ JustAct: 1 }],
       ProblematicaFito: { Enfermedades: { TipoEnfermedad: [11] } },
     });
-    expect(Object.keys(notebook.DatosExplotacion)).toEqual(["AltaDGC", "CambioCultivoDGC"]);
+    expect(Object.keys(notebook.DatosExplotacion)).toEqual([
+      "MedidaPreventivaCultural",
+      "AltaDGC",
+      "CambioCultivoDGC",
+    ]);
     expect(Object.keys(notebook.ActividadesExplotacion)).toEqual([
+      "EnergiaUtilizada",
+      "TratamientosPostCosecha",
+      "TratamientosEdifInstalaciones",
       "Cosecha",
       "SiembraPlantacion",
+      "UsoSemillaTratada",
       "TratamFito",
       "Fertilizacion",
       "PlanAbonado",
+      "DatosCubierta",
+      "Pastoreo",
       "Analitica",
+      "ComercializacionVD",
       "LaboresCulturales",
       "Riego",
     ]);
@@ -503,6 +524,351 @@ describe("renderCue, version 3.11.4", () => {
     }
     delete (input.harvests[0]!["dgcs"] as Records)[0]!["covers"];
     expect(stops(input)).toEqual([]);
+  });
+
+  it("writes every block the schema declares, and every block's keys", () => {
+    const notebook = JSON.parse(render(fullLogbook)).CUADERNO[0];
+    const declared = (block: string): string[] =>
+      Object.keys(schema.properties?.["CUADERNO"]?.items?.properties?.[block]?.properties ?? {});
+    expect(Object.keys(notebook.DatosExplotacion)).toEqual(declared("DatosExplotacion"));
+    expect(Object.keys(notebook.ActividadesExplotacion)).toEqual(
+      declared("ActividadesExplotacion"),
+    );
+  });
+
+  it("writes every key the schema declares, in the fixtures and their variants", () => {
+    // Fields that exclude others in the fixture, or that it leaves out.
+    const firstOf = (logbook: unknown, kind: string): Record<string, unknown> =>
+      ((logbook as Record<string, Records>)[kind] as Records)[0] as Record<string, unknown>;
+    const variant: unknown = copy(fullLogbook);
+    const fertilisation = firstOf(variant, "fertilisations");
+    Object.assign(fertilisation["material"] as object, {
+      rega: undefined,
+      supplierNif: "B90000001",
+      micronutrients: [{ type: 3, percent: 0.5 }],
+    });
+    Object.assign(fertilisation["fertigation"] as object, { quantity: undefined, dose: 5 });
+    Object.assign(fertilisation, {
+      equipment: {
+        unregisteredId: "Remolque esparcidor",
+        power: 90,
+        powerUnit: 9,
+        machineryTypeUne: "UNE-01",
+        energyType: 1,
+        repetitions: 1,
+        duration: 2,
+      },
+      dgcs: [{ dgc: "1234567890123456", cropRecord: "77" }, { declaredDgc: "9007199254740993" }],
+    });
+    Object.assign(firstOf(variant, "fertilisationPlans"), { deleted: false });
+    Object.assign(firstOf(variant, "soilAnalyses"), {
+      deleted: false,
+      dgcs: [{ declaredDgc: "9007199254740993" }],
+    });
+    Object.assign(firstOf(variant, "irrigations"), {
+      deleted: false,
+      dgcs: [{ dgc: "1234567890123456", cropRecord: "77", area: 1.5 }],
+    });
+    Object.assign(firstOf(variant, "premisesTreatments"), {
+      applicators: [
+        { ropo: "0000000000001S", equipment: { roma: "ROMA-000001" } },
+        { ropo: "0000000000003S", equipment: { reganip: "REG-000001" } },
+      ],
+      adviser: fullLogbook.treatments[0].adviser,
+    });
+    const wasteManager: unknown = copy(variant);
+    Object.assign(firstOf(wasteManager, "fertilisations")["material"] as object, {
+      supplierNif: undefined,
+      nima: "NIMA-0001",
+    });
+
+    const written = new Set<string>();
+    const collect = (value: unknown, path: string): void => {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          collect(item, path);
+        }
+      } else if (typeof value === "object" && value !== null) {
+        for (const [key, member] of Object.entries(value)) {
+          written.add(`${path}.${key}`);
+          collect(member, `${path}.${key}`);
+        }
+      }
+    };
+    for (const input of [fullLogbook, sparseLogbook, variant, wasteManager]) {
+      const document = JSON.parse(render(input));
+      expect(validateSchema(document)).toBe(true);
+      collect(document, "$");
+    }
+    const unwritten: string[] = [];
+    const declared = (node: SchemaNode | undefined, path: string): void => {
+      for (const [key, child] of Object.entries((node?.items ?? node)?.properties ?? {})) {
+        if (!written.has(`${path}.${key}`)) {
+          unwritten.push(`${path}.${key}`);
+        }
+        declared(child, `${path}.${key}`);
+      }
+    };
+    declared(schema, "$");
+    expect(unwritten).toEqual([
+      // The descriptor defines no dose for a product applied to seed, so the model has none.
+      "$.CUADERNO.ActividadesExplotacion.UsoSemillaTratada.ProductosFito.Dosis",
+      // The schema's own oneOf rejects it: NOT_REPRESENTABLE (SOURCE.md, known defects).
+      "$.CUADERNO.ActividadesExplotacion.Fertilizacion.EquipoAplicador.NumREGFER",
+    ]);
+  });
+
+  it("writes the holding's preventive measures first", () => {
+    const notebook = JSON.parse(render(fullLogbook)).CUADERNO[0];
+    expect(notebook.DatosExplotacion.MedidaPreventivaCultural).toEqual([
+      { IdMedidaPreventCultural: 1 },
+      { IdMedidaPreventCultural: 2 },
+    ]);
+    const measuresOnly = { holding: minimalLogbook.holding, preventiveMeasures: [3] };
+    expect(JSON.parse(render(measuresOnly)).CUADERNO[0].DatosExplotacion).toEqual({
+      MedidaPreventivaCultural: [{ IdMedidaPreventCultural: 3 }],
+    });
+  });
+
+  it("writes a use of treated seed, without the trade names", () => {
+    expect(activity(fullLogbook, "UsoSemillaTratada")).toEqual({
+      IdAjenaSemillaTrat: 30,
+      Borrar: false,
+      Tratamiento: 2,
+      Fecha: "18/10/2026",
+      Producto: 10,
+      NumeroLote: "L-0001",
+      Cantidad: 2256.25,
+      ProductosFito: [
+        { TipoProducto: 1, NumRegistro: "ES-00002", Cantidad: 4.5, Unidad: 7 },
+        { TipoProducto: 3, MateriaActiva: 123, Cantidad: 1, Unidad: 8 },
+      ],
+      Eficacia: 2,
+      Observaciones: "Semilla tratada en la explotación.",
+    });
+    expect(activity(sparseLogbook, "UsoSemillaTratada")).toEqual({
+      IdAjenaSemillaTrat: 40,
+      Tratamiento: 1,
+      Fecha: "01/11/2026",
+      Producto: 3,
+      Cantidad: 150,
+      Eficacia: 1,
+    });
+    expect(render(fullLogbook)).not.toContain("Fungicida de Semilla Ejemplo");
+  });
+
+  it("writes a post-harvest treatment", () => {
+    expect(activity(fullLogbook, "TratamientosPostCosecha")).toEqual({
+      IdAjenaTratamPostco: 31,
+      Borrar: false,
+      FechaActuacion: "20/07/2027",
+      ProductoVegetal: 30,
+      Cantidad: 41250.5,
+      ProblematicaFito: {
+        Enfermedades: { TipoEnfermedad: [11] },
+        ArtropodosGasteropodos: { TipoPlaga: [12] },
+        ReguladoresOtros: { TipoRegulador: [14] },
+      },
+      Justificaciones: [{ JustAct: 1 }],
+      ProductosFito: [
+        { TipoProducto: 1, NumRegistro: "ES-00003", Cantidad: 2.5, Unidad: 7 },
+        { TipoProducto: 3, MateriaActiva: 123, Cantidad: 1, Unidad: 8 },
+      ],
+      IdentificadorAplicador: [
+        {
+          AplicadorEmpresa: { NumROPO: "0000000000001S" },
+          EquipoAplicador: { NumROMA: "ROMA-000001", EquipoPropio: true },
+        },
+        {
+          AplicadorEmpresa: { NumROPO: "0000000000002S" },
+          EquipoAplicador: { IdEquipoAplicador: "Nebulizador 1" },
+        },
+        {
+          AplicadorEmpresa: { NumROPO: "0000000000003S" },
+          EquipoAplicador: { NumREGANIP: "REG-000001" },
+        },
+      ],
+      AsesorValidacion: {
+        NumROPO: "0000000000004A",
+        Fecha: "19/07/2027",
+        Validacion: true,
+        Observaciones: "Tratamiento del grano almacenado.",
+        Confirmacion: true,
+        Contrato: false,
+      },
+      Eficacia: 2,
+      Observaciones: "Almacén 1.",
+    });
+    expect(activity(sparseLogbook, "TratamientosPostCosecha")).toEqual({
+      IdAjenaTratamPostco: 41,
+      FechaActuacion: "01/07/2027",
+      ProductoVegetal: 30,
+      Cantidad: 1000,
+      ProblematicaFito: { ArtropodosGasteropodos: { TipoPlaga: [20] } },
+      Justificaciones: [{ JustAct: 2 }],
+      ProductosFito: [{ TipoProducto: 1, Cantidad: 1, Unidad: 7 }],
+      IdentificadorAplicador: [
+        {
+          AplicadorEmpresa: { NumROPO: "0000000000005S" },
+          EquipoAplicador: { NumROMA: "ROMA-000003" },
+        },
+      ],
+      Eficacia: 1,
+    });
+  });
+
+  it("writes a treatment of buildings", () => {
+    expect(activity(fullLogbook, "TratamientosEdifInstalaciones")).toEqual({
+      IdAjenaTratamEdif: 32,
+      Borrar: false,
+      Edificaciones: [{ IdEdificacion: 1001, Volumen: 850.5, Unidad: 5 }, { IdEdificacion: 1002 }],
+      FechaActuacion: "15/06/2027",
+      ProblematicaFito: {
+        Enfermedades: { TipoEnfermedad: [11] },
+        ArtropodosGasteropodos: { TipoPlaga: [12] },
+      },
+      Justificaciones: [{ JustAct: 1 }],
+      ProductosFito: [
+        { TipoProducto: 1, NumRegistro: "ES-00004", Dosis: 0.05, Unidad: 7 },
+        { TipoProducto: 3, MateriaActiva: 123, Cantidad: 2, Unidad: 8 },
+      ],
+      IdentificadorAplicador: [
+        {
+          AplicadorEmpresa: { NumROPO: "0000000000001S" },
+          EquipoAplicador: { EquipoPropio: true, IdEquipoAplicador: "Nebulizador 1" },
+        },
+      ],
+      AsesorValidacion: { NumROPO: "0000000000004A" },
+      Eficacia: 2,
+      Observaciones: "Antes de la cosecha.",
+    });
+  });
+
+  it("writes a soil cover, a grazing, sales and energy", () => {
+    expect(activity(fullLogbook, "DatosCubierta")).toEqual({
+      IdAjenaCubierta: 33,
+      Borrar: false,
+      FecEstablecimientoCub: "01/10/2026",
+      AnchuraCubierta: 2.5,
+      AnchuraLibreProy: 1.75,
+      TipoCobertura: 2,
+      DGCs: [
+        { CodigoDGC: 1234567890123456, CodigoCultivo: 77 },
+        { CodigoDGCAjena: 9007199254740992 },
+      ],
+    });
+    expect(activity(fullLogbook, "Pastoreo")).toEqual({
+      IdAjenaPastoreo: 34,
+      Borrar: false,
+      FechaInicio: "01/08/2027",
+      FechaFin: "15/08/2027",
+      AnimalesTerceros: true,
+      AnimalesPropios: false,
+      Animales: [{ REGA: "ES000000000099", Numero: 120, Especie: 2 }],
+      DGCs: [
+        {
+          CodigoDGC: 1234567890123456,
+          CodigoCultivo: 77,
+          Superficie: 12.5,
+          Cubiertas: [{ TipoCobertura: 2 }],
+        },
+        { CodigoDGCAjena: 9007199254740992, Cubiertas: [{ TipoCobertura: 3 }] },
+      ],
+    });
+    const activities = JSON.parse(render(fullLogbook)).CUADERNO[0].ActividadesExplotacion;
+    expect(activities.ComercializacionVD).toEqual([
+      {
+        IdAjenaVenta: 35,
+        Borrar: false,
+        FechaInicio: "15/07/2027",
+        FechaFin: "16/07/2027",
+        ProductoVegetal: 30,
+        TipoVenta: 1,
+        Cantidad: 41250.5,
+        Unidad: 3,
+      },
+      {
+        IdAjenaVenta: 36,
+        FechaInicio: "18/07/2027",
+        FechaFin: "18/07/2027",
+        ProductoVegetal: 30,
+        TipoVenta: 0,
+        Cantidad: 150,
+        Unidad: 3,
+      },
+    ]);
+    expect(activities.EnergiaUtilizada).toEqual([
+      {
+        IdAjenaEnergia: 37,
+        Borrar: false,
+        FechaInicio: "01/01/2027",
+        FechaFin: "30/06/2027",
+        Cultivo: 10,
+        TipoEnergia: 2,
+        Cantidad: 1250.75,
+        Unidad: 6,
+      },
+    ]);
+  });
+
+  it("writes the sparse records of the same blocks", () => {
+    const activities = JSON.parse(render(sparseLogbook)).CUADERNO[0].ActividadesExplotacion;
+    expect(activities.DatosCubierta).toEqual([
+      { IdAjenaCubierta: 43, FecEstablecimientoCub: "01/11/2026", DGCs: [{ CodigoDGC: 5 }] },
+    ]);
+    expect(activities.Pastoreo).toEqual([
+      {
+        IdAjenaPastoreo: 44,
+        FechaInicio: "01/05/2027",
+        FechaFin: "31/05/2027",
+        AnimalesTerceros: false,
+        AnimalesPropios: true,
+        DGCs: [{ CodigoDGC: 5 }],
+      },
+    ]);
+    expect(activities.ComercializacionVD).toEqual([
+      {
+        IdAjenaVenta: 45,
+        FechaInicio: "01/07/2027",
+        FechaFin: "01/07/2027",
+        ProductoVegetal: 30,
+        Cantidad: 100,
+        Unidad: 3,
+      },
+    ]);
+    expect(activities.EnergiaUtilizada).toEqual([{ IdAjenaEnergia: 46 }]);
+    expect(activities.TratamientosEdifInstalaciones[0].Edificaciones).toEqual([
+      { IdEdificacion: 1003 },
+    ]);
+  });
+
+  it("reports a use of treated seed without the efficacy the schema requires", () => {
+    const input = full();
+    delete input.treatedSeedUses[0]!["efficacy"];
+    expect(stops(input)).toEqual(["REQUIRED_BY_TARGET at treatedSeedUses.0.efficacy (30)"]);
+  });
+
+  it("reports products that would be written the same in one activity", () => {
+    const input = full();
+    for (const kind of [
+      "treatedSeedUses",
+      "postHarvestTreatments",
+      "premisesTreatments",
+    ] as const) {
+      const products = input[kind][0]!["products"] as Records;
+      products.push({ ...products[0], tradeName: "Otro nombre comercial" });
+    }
+    expect(stops(input)).toEqual([
+      "NOT_REPRESENTABLE at treatedSeedUses.0.products.2 (30)",
+      "NOT_REPRESENTABLE at postHarvestTreatments.0.products.2 (31)",
+      "NOT_REPRESENTABLE at premisesTreatments.0.products.2 (32)",
+    ]);
+  });
+
+  it("reports a grazing on crop delimitations with and without a soil cover", () => {
+    const input = full();
+    delete (input.grazings[0]!["dgcs"] as Records)[1]!["covers"];
+    expect(stops(input)).toEqual(["NOT_REPRESENTABLE at grazings.0.dgcs (34)"]);
   });
 
   it("refuses a version it can't render", () => {

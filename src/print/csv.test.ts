@@ -34,13 +34,21 @@ describe("renderLogbookCsv", () => {
       "parcelas-declaradas.csv",
       "suelo.csv",
       "tratamientos.csv",
+      "semilla-tratada.csv",
+      "tratamientos-postcosecha.csv",
+      "tratamientos-edificaciones.csv",
       "fertilizacion.csv",
       "riego.csv",
       "plan-de-abonado.csv",
+      "medidas-preventivas.csv",
       "cambios-de-cultivo.csv",
       "siembra.csv",
       "labores.csv",
       "cosecha.csv",
+      "cubierta.csv",
+      "pastoreo.csv",
+      "ventas.csv",
+      "energia.csv",
     ]);
     expect(Object.keys(files(minimalLogbook))).not.toContain("parcelas-declaradas.csv");
   });
@@ -152,6 +160,135 @@ describe("renderLogbookCsv", () => {
       "",
     ]);
     expect(exported["labores.csv"]).toContain('"UNE UNE-01: 150,5 9, 1, 2 × 3 h/ha"');
+  });
+
+  it("exports section B's treatments away from the land, as the printed logbook has them", () => {
+    const exported = files(fullLogbook, {
+      catalogues: {
+        seedTreatment: [{ code: 2, label: "Tratada en la explotación" }],
+        plantProduct: [{ code: 30, label: "Trigo en grano" }],
+        productType: [{ code: 3, label: "Autorización excepcional" }],
+      },
+    });
+    const rows = (name: string): string[] => (exported[name] ?? "").slice(1).split("\r\n");
+    expect(rows("semilla-tratada.csv")).toEqual([
+      '"a. Fecha";"e. Cultivo";"Tratamiento de la semilla";"Lote y cantidad de semilla";"g. Producto";"i. Cantidad";"j. Eficacia";"k. Observaciones"',
+      '"18/10/2026";"10";"Tratada en la explotación (2)";"Lote L-0001 | 2256,25 kg";"Fungicida de Semilla Ejemplo (nº de registro ES-00002) | Producto de tipo Autorización excepcional (3) (123)";"Cantidad: 4,5 7 | Cantidad: 1 8";"2";"Semilla tratada en la explotación."',
+      "",
+    ]);
+    expect(rows("tratamientos-postcosecha.csv")).toEqual([
+      '"a. Fecha";"Producto vegetal tratado";"c. Plaga o problema";"d. Aplicador y asesor";"g. Producto";"h. Equipo";"i. Cantidad";"j. Eficacia";"k. Observaciones"',
+      '"20/07/2027";"Trigo en grano (30), 41250,5 kg";"11 | 12 | 14";"Aplicador: ROPO 0000000000001S | Aplicador: ROPO 0000000000002S | Aplicador: ROPO 0000000000003S | Asesor: ROPO 0000000000004A, 19/07/2027";"Conservante Ejemplo (nº de registro ES-00003) | Producto excepcional de almacén (123)";"ROMA ROMA-000001 | Nebulizador 1 | REGANIP REG-000001";"Cantidad: 2,5 7 | Cantidad: 1 8";"2";"Justificación: 1 | Almacén 1."',
+      "",
+    ]);
+    expect(rows("tratamientos-edificaciones.csv")).toEqual([
+      '"a. Fecha";"b. Local tratado";"c. Plaga o problema";"d. Aplicador y asesor";"f. Volumen tratado";"g. Producto";"h. Equipo";"i. Cantidad";"j. Eficacia";"k. Observaciones"',
+      '"15/06/2027";"Edificación 1001 | Edificación 1002";"11 | 12";"Aplicador: ROPO 0000000000001S | Asesor: ROPO 0000000000004A";"850,5 5 | Toda la edificación";"Insecticida de Almacén Ejemplo (nº de registro ES-00004) | Producto excepcional de almacén (123)";"Nebulizador 1";"Dosis: 0,05 7 | Cantidad: 2 8";"2";"Justificación: 1 | Antes de la cosecha."',
+      "",
+    ]);
+  });
+
+  it("exports the preventive measures, covers, grazings, sales and energy", () => {
+    const exported = files(fullLogbook, {
+      catalogues: {
+        preventiveMeasure: [{ code: 1, label: "Rotación de cultivos" }],
+        animalSpecies: [{ code: 2, label: "Ovino" }],
+      },
+    });
+    const rows = (name: string): string[] => (exported[name] ?? "").slice(1).split("\r\n");
+    expect(rows("medidas-preventivas.csv")).toEqual([
+      '"Medida preventiva o cultural"',
+      '"Rotación de cultivos (1)"',
+      '"2"',
+      "",
+    ]);
+    expect(rows("cubierta.csv")).toEqual([
+      '"Fecha de establecimiento";"Parcela";"Tipo de cobertura";"Anchura de la cubierta (m)";"Anchura libre de la proyección de copa (m)"',
+      '"01/10/2026";"DGC 1234567890123456 (cultivo del registro 77) | SIGPAC 47:186:0:0:5:120:3: 1";"2";"2,5";"1,75"',
+      "",
+    ]);
+    expect(rows("pastoreo.csv")).toEqual([
+      '"Fecha";"Parcela y superficie";"Animales";"Ganado"',
+      '"01/08/2027 – 15/08/2027";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2 | SIGPAC 47:186:0:0:5:120:3: 1; cubierta: 3";"Propios: No | De terceros: Sí";"REGA ES000000000099: 120 × Ovino (2)"',
+      "",
+    ]);
+    expect(rows("ventas.csv")).toEqual([
+      '"Fecha";"Producto vegetal";"Tipo de venta";"Cantidad"',
+      '"15/07/2027 – 16/07/2027";"30";"Cosecha comercializada";"41250,5 3"',
+      '"18/07/2027";"30";"Venta directa";"150 3"',
+      "",
+    ]);
+    expect(rows("energia.csv")).toEqual([
+      '"Fecha";"Cultivo";"Tipo de energía";"Cantidad"',
+      '"01/01/2027 – 30/06/2027";"10";"2";"1250,75 6"',
+      "",
+    ]);
+  });
+
+  it("exports sparse records of the same kinds, and energy with any of its dates", () => {
+    const input = copy(sparseLogbook) as unknown as { energyUses: Array<Record<string, unknown>> };
+    input.energyUses.push(
+      { id: 47, end: "2027-03-31", unit: 6 },
+      { id: 48, start: "2027-02-01", quantity: 10 },
+    );
+    const exported = files(input);
+    const rows = (name: string): string[] => (exported[name] ?? "").slice(1).split("\r\n");
+    expect(rows("semilla-tratada.csv")[1]).toBe('"01/11/2026";"3";"1";"150 kg";"";"";"1";""');
+    expect(rows("tratamientos-postcosecha.csv")[1]).toBe(
+      '"01/07/2027";"30, 1000 kg";"20";"Aplicador: ROPO 0000000000005S";"Producto Ejemplo";"ROMA ROMA-000003";"Cantidad: 1 7";"1";"Justificación: 2"',
+    );
+    expect(rows("tratamientos-edificaciones.csv")[1]).toBe(
+      '"01/05/2027";"Edificación 1003";"20";"Aplicador: ROPO 0000000000005S";"Toda la edificación";"Producto Ejemplo";"Mochila";"Dosis: 1 7";"1";"Justificación: 2"',
+    );
+    expect(rows("medidas-preventivas.csv")).toEqual(['"Medida preventiva o cultural"', ""]);
+    expect(rows("cubierta.csv")[1]).toBe('"01/11/2026";"DGC 5";"";"";""');
+    expect(rows("pastoreo.csv")[1]).toBe(
+      '"01/05/2027 – 31/05/2027";"DGC 5";"Propios: Sí | De terceros: No";""',
+    );
+    expect(rows("ventas.csv")[1]).toBe('"01/07/2027";"30";"";"100 3"');
+    expect(rows("energia.csv").slice(1)).toEqual([
+      '"";"";"";""',
+      '"Desde 01/02/2027";"";"";"10"',
+      '"Hasta 31/03/2027";"";"";"6"',
+      "",
+    ]);
+  });
+
+  it("orders each kind of record by date, then by identifier", () => {
+    const input = copy(fullLogbook) as unknown as Record<string, Array<Record<string, unknown>>>;
+    const earlier = (kind: string, change: Record<string, unknown>): void => {
+      const list = input[kind] as Array<Record<string, unknown>>;
+      list.push({ ...list[0], id: 99, ...change }, { ...list[0], id: 98 });
+    };
+    earlier("treatedSeedUses", { date: "2026-01-01" });
+    earlier("postHarvestTreatments", { date: "2027-01-01" });
+    earlier("premisesTreatments", { date: "2027-01-01" });
+    earlier("soilCovers", { establishedOn: "2026-01-01" });
+    earlier("grazings", { start: "2027-01-01" });
+    const exported = files(input);
+    const dates = (name: string): Array<string | undefined> =>
+      (exported[name] ?? "")
+        .slice(1)
+        .split("\r\n")
+        .slice(1, 4)
+        .map((row) => row.split(";")[0]);
+    expect(dates("semilla-tratada.csv")).toEqual(['"01/01/2026"', '"18/10/2026"', '"18/10/2026"']);
+    expect(dates("tratamientos-postcosecha.csv")).toEqual([
+      '"01/01/2027"',
+      '"20/07/2027"',
+      '"20/07/2027"',
+    ]);
+    expect(dates("tratamientos-edificaciones.csv")).toEqual([
+      '"01/01/2027"',
+      '"15/06/2027"',
+      '"15/06/2027"',
+    ]);
+    expect(dates("cubierta.csv")).toEqual(['"01/01/2026"', '"01/10/2026"', '"01/10/2026"']);
+    expect(dates("pastoreo.csv")).toEqual([
+      '"01/01/2027 – 15/08/2027"',
+      '"01/08/2027 – 15/08/2027"',
+      '"01/08/2027 – 15/08/2027"',
+    ]);
   });
 
   it("writes only the header of a table with no records", () => {

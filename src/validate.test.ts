@@ -68,6 +68,26 @@ describe("validateLogbook", () => {
     "fieldOperations.0",
     "fieldOperations.0.dgcs.0",
     "fieldOperations.0.machinery.0",
+    "treatedSeedUses.0",
+    "treatedSeedUses.0.products.0",
+    "postHarvestTreatments.0",
+    "postHarvestTreatments.0.targets",
+    "postHarvestTreatments.0.products.0",
+    "postHarvestTreatments.0.applicators.0",
+    "postHarvestTreatments.0.applicators.0.equipment",
+    "postHarvestTreatments.0.adviser",
+    "premisesTreatments.0",
+    "premisesTreatments.0.buildings.0",
+    "premisesTreatments.0.targets",
+    "premisesTreatments.0.products.0",
+    "premisesTreatments.0.applicators.0",
+    "soilCovers.0",
+    "soilCovers.0.dgcs.0",
+    "grazings.0",
+    "grazings.0.animals.0",
+    "grazings.0.dgcs.0",
+    "sales.0",
+    "energyUses.0",
   ])("rejects %s when it isn't an object", (path) => {
     const input = full();
     const segments = path.split(".");
@@ -655,6 +675,9 @@ describe("catalogue snapshots", () => {
     harvestPurpose: [{ code: 1 }],
     cropResidueDestination: [{ code: 2 }],
     fieldOperationType: [{ code: 4 }],
+    preventiveMeasure: [{ code: 1 }, { code: 2 }],
+    seedTreatment: [{ code: 2 }],
+    animalSpecies: [{ code: 2 }],
   };
 
   it("accepts codes in the snapshot", () => {
@@ -696,6 +719,10 @@ describe("catalogue snapshots", () => {
     expect(issues(fullLogbook, { catalogues })).toEqual([
       "RETIRED_CODE at cropDelimitations.0.crop",
       "RETIRED_CODE at treatments.0.targets.pests.0",
+      "RETIRED_CODE at postHarvestTreatments.0.targets.diseases.0",
+      "RETIRED_CODE at postHarvestTreatments.0.targets.pests.0",
+      "RETIRED_CODE at premisesTreatments.0.targets.diseases.0",
+      "RETIRED_CODE at premisesTreatments.0.targets.pests.0",
     ]);
   });
 

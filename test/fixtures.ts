@@ -426,6 +426,163 @@ export const fullLogbook = {
       ],
     },
   ],
+  preventiveMeasures: [1, 2],
+  treatedSeedUses: [
+    {
+      id: 30,
+      deleted: false,
+      treatment: 2,
+      date: "2026-10-18",
+      crop: 10,
+      lot: "L-0001",
+      quantity: 2256.25,
+      products: [
+        {
+          type: 1,
+          tradeName: "Fungicida de Semilla Ejemplo",
+          registrationNumber: "ES-00002",
+          quantity: 4.5,
+          unit: 7,
+        },
+        { type: 3, activeSubstance: 123, quantity: 1, unit: 8 },
+      ],
+      efficacy: 2,
+      notes: "Semilla tratada en la explotación.",
+    },
+  ],
+  postHarvestTreatments: [
+    {
+      id: 31,
+      deleted: false,
+      date: "2027-07-20",
+      product: 30,
+      quantity: 41250.5,
+      targets: { diseases: [11], pests: [12], regulators: [14] },
+      justifications: [1],
+      products: [
+        {
+          type: 1,
+          tradeName: "Conservante Ejemplo",
+          registrationNumber: "ES-00003",
+          quantity: 2.5,
+          unit: 7,
+        },
+        {
+          type: 3,
+          tradeName: "Producto excepcional de almacén",
+          activeSubstance: 123,
+          quantity: 1,
+          unit: 8,
+        },
+      ],
+      applicators: [
+        { ropo: "0000000000001S", equipment: { roma: "ROMA-000001", own: true } },
+        { ropo: "0000000000002S", equipment: { unregisteredId: "Nebulizador 1" } },
+        { ropo: "0000000000003S", equipment: { reganip: "REG-000001" } },
+      ],
+      adviser: {
+        ropo: "0000000000004A",
+        date: "2027-07-19",
+        validated: true,
+        confirmed: true,
+        contract: false,
+        notes: "Tratamiento del grano almacenado.",
+      },
+      efficacy: 2,
+      notes: "Almacén 1.",
+    },
+  ],
+  premisesTreatments: [
+    {
+      id: 32,
+      deleted: false,
+      buildings: [{ building: 1001, volume: 850.5, unit: 5 }, { building: 1002 }],
+      date: "2027-06-15",
+      targets: { diseases: [11], pests: [12] },
+      justifications: [1],
+      products: [
+        {
+          type: 1,
+          tradeName: "Insecticida de Almacén Ejemplo",
+          registrationNumber: "ES-00004",
+          dose: 0.05,
+          unit: 7,
+        },
+        {
+          type: 3,
+          tradeName: "Producto excepcional de almacén",
+          activeSubstance: 123,
+          quantity: 2,
+          unit: 8,
+        },
+      ],
+      applicators: [
+        { ropo: "0000000000001S", equipment: { unregisteredId: "Nebulizador 1", own: true } },
+      ],
+      adviser: { ropo: "0000000000004A" },
+      efficacy: 2,
+      notes: "Antes de la cosecha.",
+    },
+  ],
+  soilCovers: [
+    {
+      id: 33,
+      deleted: false,
+      establishedOn: "2026-10-01",
+      width: 2.5,
+      freeCanopyWidth: 1.75,
+      type: 2,
+      dgcs: [{ dgc: "1234567890123456", cropRecord: "77" }, { declaredDgc: "9007199254740993" }],
+    },
+  ],
+  grazings: [
+    {
+      id: 34,
+      deleted: false,
+      start: "2027-08-01",
+      end: "2027-08-15",
+      thirdPartyAnimals: true,
+      ownAnimals: false,
+      animals: [{ rega: "ES000000000099", count: 120, species: 2 }],
+      dgcs: [
+        { dgc: "1234567890123456", cropRecord: "77", area: 12.5, covers: [2] },
+        { declaredDgc: "9007199254740993", covers: [3] },
+      ],
+    },
+  ],
+  sales: [
+    {
+      id: 35,
+      deleted: false,
+      start: "2027-07-15",
+      end: "2027-07-16",
+      product: 30,
+      kind: "marketed",
+      quantity: 41250.5,
+      unit: 3,
+    },
+    {
+      id: 36,
+      start: "2027-07-18",
+      end: "2027-07-18",
+      product: 30,
+      kind: "direct",
+      quantity: 150,
+      unit: 3,
+    },
+  ],
+  energyUses: [
+    {
+      id: 37,
+      deleted: false,
+      start: "2027-01-01",
+      end: "2027-06-30",
+      crop: 10,
+      energyType: 2,
+      quantity: 1250.75,
+      unit: 6,
+    },
+  ],
 } as const;
 
 /** The smallest valid logbook: a holding and nothing else. */
@@ -578,6 +735,47 @@ export const sparseLogbook = {
   fieldOperations: [
     { id: 17, start: "2026-11-10", end: "2026-11-10", type: 1, dgcs: [{ dgc: "5" }] },
   ],
+  treatedSeedUses: [
+    { id: 40, treatment: 1, date: "2026-11-01", crop: 3, quantity: 150, efficacy: 1 },
+  ],
+  postHarvestTreatments: [
+    {
+      id: 41,
+      date: "2027-07-01",
+      product: 30,
+      quantity: 1000,
+      targets: { pests: [20] },
+      justifications: [2],
+      products: [{ type: 1, tradeName: "Producto Ejemplo", quantity: 1, unit: 7 }],
+      applicators: [{ ropo: "0000000000005S", equipment: { roma: "ROMA-000003" } }],
+      efficacy: 1,
+    },
+  ],
+  premisesTreatments: [
+    {
+      id: 42,
+      buildings: [{ building: 1003 }],
+      date: "2027-05-01",
+      targets: { pests: [20] },
+      justifications: [2],
+      products: [{ type: 1, tradeName: "Producto Ejemplo", dose: 1, unit: 7 }],
+      applicators: [{ ropo: "0000000000005S", equipment: { unregisteredId: "Mochila" } }],
+      efficacy: 1,
+    },
+  ],
+  soilCovers: [{ id: 43, establishedOn: "2026-11-01", dgcs: [{ dgc: "5" }] }],
+  grazings: [
+    {
+      id: 44,
+      start: "2027-05-01",
+      end: "2027-05-31",
+      thirdPartyAnimals: false,
+      ownAnimals: true,
+      dgcs: [{ dgc: "5" }],
+    },
+  ],
+  sales: [{ id: 45, start: "2027-07-01", end: "2027-07-01", product: 30, quantity: 100, unit: 3 }],
+  energyUses: [{ id: 46 }],
 } as const;
 
 /** A deep, mutable copy of a fixture, to change in a test. */

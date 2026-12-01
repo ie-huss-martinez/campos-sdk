@@ -9,15 +9,18 @@
 import { type CatalogueName, type Catalogues, codeKey, readCatalogues } from "../catalogues.ts";
 import type { Result } from "../issues.ts";
 import type {
+  ApplicatorEquipment,
   CoveredDgc,
   CropChange,
   CropDelimitation,
   DgcReference,
   DgcWithArea,
+  EnergyUse,
   Equipment,
   Fertilisation,
   FertilisationPlan,
   FieldOperation,
+  Grazing,
   Harvest,
   Irrigation,
   Logbook,
@@ -25,10 +28,18 @@ import type {
   NutrientShare,
   OwnEquipment,
   Parcel,
+  PostHarvestTreatment,
+  PremisesTreatment,
+  Sale,
   SoilAnalysis,
+  SoilCover,
   Sowing,
   StaffMember,
+  TreatedSeedUse,
   Treatment,
+  TreatmentAdviser,
+  TreatmentProduct,
+  TreatmentTargets,
   WaterSource,
 } from "../model.ts";
 import { Context } from "../validate/context.ts";
@@ -166,7 +177,7 @@ const ordered = <T extends { readonly id: number; readonly deleted?: boolean }>(
     .sort((a, b) => compareDates(dateOf(a), dateOf(b)) || a.id - b.id);
 
 const equipment = (
-  e: Equipment & { readonly reganip?: string; readonly regfer?: string },
+  e: (Equipment | ApplicatorEquipment) & { readonly reganip?: string; readonly regfer?: string },
 ): string =>
   e.roma !== undefined
     ? `ROMA ${e.roma}`
@@ -326,38 +337,62 @@ function delimitationsTable(records: readonly CropDelimitation[], l: Labeller): 
   };
 }
 
+/** The problems a treatment targets, of whichever kinds its record has. */
+const targetLines = (l: Labeller, t: TreatmentTargets): string[] => [
+  ...l.codes("disease", t.diseases),
+  ...l.codes("pest", t.pests),
+  ...l.codes("weed", t.weeds),
+  ...l.codes("growthRegulator", t.regulators),
+];
+
+/** Who applied a treatment, and who advised it. */
+const peopleLines = (
+  applicators: ReadonlyArray<{ readonly ropo: string }>,
+  adviser: TreatmentAdviser | undefined,
+): Array<string | undefined> => [
+  ...applicators.map((a) => `Aplicador: ROPO ${a.ropo}`),
+  adviser === undefined
+    ? undefined
+    : `Asesor: ROPO ${adviser.ropo}${adviser.date === undefined ? "" : `, ${date(adviser.date)}`}`,
+];
+
+/** A product by its trade name, with its registration number or its exceptional authorisation. */
+const productName = (
+  l: Labeller,
+  p: Pick<TreatmentProduct, "registrationNumber" | "activeSubstance" | "type"> & {
+    readonly tradeName?: string;
+  },
+): string => {
+  const detail =
+    p.registrationNumber !== undefined
+      ? `nº de registro ${p.registrationNumber}`
+      : l.code("exceptionalAuthorisation", p.activeSubstance);
+  // Seed bought already treated may come with no trade name.
+  const name = p.tradeName ?? `Producto de tipo ${l.label("productType", p.type)}`;
+  return detail === undefined ? name : `${name} (${detail})`;
+};
+
+/** A product's dose or quantity. Validation guarantees it has one, and not both. */
+const productAmount = (l: Labeller, p: Pick<TreatmentProduct, "dose" | "quantity" | "unit">) =>
+  p.dose === undefined
+    ? `Cantidad: ${number(p.quantity as number)} ${l.label("unit", p.unit)}`
+    : `Dosis: ${number(p.dose)} ${l.label("unit", p.unit)}`;
+
+/** Why a treatment was applied, one justification per line. */
+const justificationLines = (l: Labeller, justifications: readonly number[]): string[] =>
+  l.codes("justification", justifications).map((j) => `Justificación: ${j}`);
+
 function treatmentRow(t: Treatment, l: Labeller): Cell[] {
-  const targets = [
-    ...l.codes("disease", t.targets.diseases),
-    ...l.codes("pest", t.targets.pests),
-    ...l.codes("weed", t.targets.weeds),
-    ...l.codes("growthRegulator", t.targets.regulators),
-  ];
-  const people = [
-    ...t.applicators.map((a) => `Aplicador: ROPO ${a.ropo}`),
-    t.adviser === undefined
-      ? undefined
-      : `Asesor: ROPO ${t.adviser.ropo}${t.adviser.date === undefined ? "" : `, ${date(t.adviser.date)}`}`,
-  ];
+  const targets = targetLines(l, t.targets);
+  const people = peopleLines(t.applicators, t.adviser);
   const products = [
-    ...(t.products ?? []).map((p) =>
-      p.registrationNumber !== undefined
-        ? `${p.tradeName} (nº de registro ${p.registrationNumber})`
-        : p.activeSubstance !== undefined
-          ? `${p.tradeName} (${l.code("exceptionalAuthorisation", p.activeSubstance)})`
-          : p.tradeName,
-    ),
+    ...(t.products ?? []).map((p) => productName(l, p)),
     t.otherMeasure === undefined
       ? undefined
       : `Otra medida: ${l.code("protectionMeasure", t.otherMeasure.type)}`,
   ];
   const amounts = [
-    // Validation guarantees each product has a dose or a quantity, not both.
-    ...(t.products ?? []).map((p) =>
-      p.dose === undefined
-        ? `Cantidad: ${number(p.quantity as number)} ${l.label("unit", p.unit)}`
-        : `Dosis: ${number(p.dose)} ${l.label("unit", p.unit)}`,
-    ),
+    ...(t.products ?? []).map((p) => productAmount(l, p)),
     t.otherMeasure?.quantity === undefined
       ? undefined
       : [number(t.otherMeasure.quantity), l.code("unit", t.otherMeasure.unit)]
@@ -368,7 +403,7 @@ function treatmentRow(t: Treatment, l: Labeller): Cell[] {
     (a) => `${equipment(a.equipment)}${a.equipment.manual ? ", aplicación manual" : ""}`,
   );
   const notes = [
-    ...l.codes("justification", t.justifications).map((j) => `Justificación: ${j}`),
+    ...justificationLines(l, t.justifications),
     t.dryingDate === undefined ? undefined : `Fecha seca: ${date(t.dryingDate)}`,
     t.notes,
   ];
@@ -383,6 +418,54 @@ function treatmentRow(t: Treatment, l: Labeller): Cell[] {
     lines(amounts),
     lines([l.code("efficacy", t.efficacy)]),
     lines(notes),
+  ];
+}
+
+function treatedSeedRow(u: TreatedSeedUse, l: Labeller): Cell[] {
+  return [
+    lines([date(u.date)]),
+    lines([l.code("crop", u.crop)]),
+    lines([l.code("seedTreatment", u.treatment)]),
+    lines([u.lot === undefined ? undefined : `Lote ${u.lot}`, `${number(u.quantity)} kg`]),
+    lines((u.products ?? []).map((p) => productName(l, p))),
+    lines((u.products ?? []).map((p) => productAmount(l, p))),
+    lines([l.code("efficacy", u.efficacy)]),
+    lines([u.notes]),
+  ];
+}
+
+function postHarvestRow(t: PostHarvestTreatment, l: Labeller): Cell[] {
+  return [
+    lines([date(t.date)]),
+    lines([`${l.code("plantProduct", t.product)}, ${number(t.quantity)} kg`]),
+    lines(targetLines(l, t.targets)),
+    lines(peopleLines(t.applicators, t.adviser)),
+    lines(t.products.map((p) => productName(l, p))),
+    lines(t.applicators.map((a) => equipment(a.equipment))),
+    lines(t.products.map((p) => productAmount(l, p))),
+    lines([l.code("efficacy", t.efficacy)]),
+    lines([...justificationLines(l, t.justifications), t.notes]),
+  ];
+}
+
+function premisesRow(t: PremisesTreatment, l: Labeller): Cell[] {
+  return [
+    lines([date(t.date)]),
+    lines(t.buildings.map((b) => `Edificación ${b.building}`)),
+    lines(targetLines(l, t.targets)),
+    lines(peopleLines(t.applicators, t.adviser)),
+    lines(
+      t.buildings.map((b) =>
+        b.volume === undefined
+          ? "Toda la edificación"
+          : [number(b.volume), l.code("unit", b.unit)].filter(Boolean).join(" "),
+      ),
+    ),
+    lines(t.products.map((p) => productName(l, p))),
+    lines(t.applicators.map((a) => equipment(a.equipment))),
+    lines(t.products.map((p) => productAmount(l, p))),
+    lines([l.code("efficacy", t.efficacy)]),
+    lines([...justificationLines(l, t.justifications), t.notes]),
   ];
 }
 
@@ -581,6 +664,64 @@ function fieldOperationRow(o: FieldOperation, l: Labeller): Cell[] {
   ];
 }
 
+function soilCoverRow(c: SoilCover, l: Labeller): Cell[] {
+  return [
+    lines([date(c.establishedOn)]),
+    lines(c.dgcs.map((dgc) => l.dgc(dgc))),
+    lines([l.code("coverType", c.type)]),
+    lines([c.width === undefined ? undefined : number(c.width)]),
+    lines([c.freeCanopyWidth === undefined ? undefined : number(c.freeCanopyWidth)]),
+  ];
+}
+
+function grazingRow(g: Grazing, l: Labeller): Cell[] {
+  return [
+    lines([period(g.start, g.end)]),
+    lines(g.dgcs.map((dgc) => coveredDgc(l, dgc))),
+    lines([flag("Propios", g.ownAnimals), flag("De terceros", g.thirdPartyAnimals)]),
+    lines(
+      (g.animals ?? []).map(
+        (a) => `REGA ${a.rega}: ${a.count} × ${l.label("animalSpecies", a.species)}`,
+      ),
+    ),
+  ];
+}
+
+const SALE_KIND = { marketed: "Cosecha comercializada", direct: "Venta directa" } as const;
+
+function saleRow(v: Sale, l: Labeller): Cell[] {
+  return [
+    lines([period(v.start, v.end)]),
+    lines([l.code("plantProduct", v.product)]),
+    lines([v.kind === undefined ? undefined : SALE_KIND[v.kind]]),
+    lines([`${number(v.quantity)} ${l.label("unit", v.unit)}`]),
+  ];
+}
+
+/** The date an energy use is ordered and checked by: its start or, without one, its end. */
+const energyDate = (e: EnergyUse): string => e.start ?? e.end ?? "";
+
+function energyRow(e: EnergyUse, l: Labeller): Cell[] {
+  return [
+    lines([
+      e.start !== undefined && e.end !== undefined
+        ? period(e.start, e.end)
+        : e.start !== undefined
+          ? `Desde ${date(e.start)}`
+          : e.end === undefined
+            ? undefined
+            : `Hasta ${date(e.end)}`,
+    ]),
+    lines([l.code("crop", e.crop)]),
+    lines([l.code("energyType", e.energyType)]),
+    lines([
+      e.quantity === undefined
+        ? l.code("unit", e.unit)
+        : [number(e.quantity), l.code("unit", e.unit)].filter(Boolean).join(" "),
+    ]),
+  ];
+}
+
 /**
  * The tables of what the CUE document holds and RD 1311/2012, Annex III,
  * Part I doesn't ask for. They are exported as CSV, and aren't part of the
@@ -597,6 +738,14 @@ export function tabulateExports(logbook: Logbook, l: Labeller): Table[] {
   // which a sort keeps for equal dates.
   const changes = [...(logbook.cropChanges ?? [])].sort((a, b) => compareDates(a.from, b.from));
   return [
+    table(
+      "medidas-preventivas",
+      "Medidas preventivas y culturales (gestión integrada de plagas)",
+      ["Medida preventiva o cultural"],
+      (logbook.preventiveMeasures ?? []).map((code) => [
+        lines([l.label("preventiveMeasure", code)]),
+      ]),
+    ),
     table(
       "cambios-de-cultivo",
       "Cambios de cultivo",
@@ -638,6 +787,36 @@ export function tabulateExports(logbook: Logbook, l: Labeller): Table[] {
       ],
       ordered(logbook.harvests, (h) => h.start).map((h) => harvestRow(h, l)),
     ),
+    table(
+      "cubierta",
+      "Cubierta del suelo",
+      [
+        "Fecha de establecimiento",
+        "Parcela",
+        "Tipo de cobertura",
+        "Anchura de la cubierta (m)",
+        "Anchura libre de la proyección de copa (m)",
+      ],
+      ordered(logbook.soilCovers, (c) => c.establishedOn).map((c) => soilCoverRow(c, l)),
+    ),
+    table(
+      "pastoreo",
+      "Pastoreo",
+      ["Fecha", "Parcela y superficie", "Animales", "Ganado"],
+      ordered(logbook.grazings, (g) => g.start).map((g) => grazingRow(g, l)),
+    ),
+    table(
+      "ventas",
+      "Cosecha comercializada y venta directa",
+      ["Fecha", "Producto vegetal", "Tipo de venta", "Cantidad"],
+      ordered(logbook.sales, (v) => v.start).map((v) => saleRow(v, l)),
+    ),
+    table(
+      "energia",
+      "Energía utilizada",
+      ["Fecha", "Cultivo", "Tipo de energía", "Cantidad"],
+      ordered(logbook.energyUses, energyDate).map((e) => energyRow(e, l)),
+    ),
   ];
 }
 
@@ -669,6 +848,54 @@ export function tabulate(logbook: Logbook, l: Labeller): Tabulated {
         "k. Observaciones",
       ],
       ordered(logbook.treatments, (t) => t.start).map((t) => treatmentRow(t, l)),
+    ),
+    table(
+      "semilla-tratada",
+      "B. Uso de semilla tratada",
+      [
+        "a. Fecha",
+        "e. Cultivo",
+        "Tratamiento de la semilla",
+        "Lote y cantidad de semilla",
+        "g. Producto",
+        "i. Cantidad",
+        "j. Eficacia",
+        "k. Observaciones",
+      ],
+      ordered(logbook.treatedSeedUses, (u) => u.date).map((u) => treatedSeedRow(u, l)),
+    ),
+    table(
+      "tratamientos-postcosecha",
+      "B. Tratamientos postcosecha",
+      [
+        "a. Fecha",
+        "Producto vegetal tratado",
+        "c. Plaga o problema",
+        "d. Aplicador y asesor",
+        "g. Producto",
+        "h. Equipo",
+        "i. Cantidad",
+        "j. Eficacia",
+        "k. Observaciones",
+      ],
+      ordered(logbook.postHarvestTreatments, (t) => t.date).map((t) => postHarvestRow(t, l)),
+    ),
+    table(
+      "tratamientos-edificaciones",
+      "B. Tratamientos de edificaciones e instalaciones",
+      [
+        "a. Fecha",
+        "b. Local tratado",
+        "c. Plaga o problema",
+        "d. Aplicador y asesor",
+        "f. Volumen tratado",
+        "g. Producto",
+        "h. Equipo",
+        "i. Cantidad",
+        "j. Eficacia",
+        "k. Observaciones",
+      ],
+      ordered(logbook.premisesTreatments, (t) => t.date).map((t) => premisesRow(t, l)),
     ),
     table(
       "fertilizacion",

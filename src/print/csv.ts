@@ -1,11 +1,12 @@
 /**
  * The logbook as CSV ([ADR 0007](../../docs/adr/0007-csv-export.md)): one
- * file for the holding and one per table of the printed logbook, for
- * spreadsheets set up for Spain.
+ * file for the holding, one per table of the printed logbook and one per
+ * kind of record the printed logbook doesn't have, for spreadsheets set up
+ * for Spain.
  */
 import type { Result } from "../issues.ts";
 import type { ValidLogbook } from "../model.ts";
-import { type Cell, type LabelOptions, readLabeller, tabulate } from "./tables.ts";
+import { type Cell, type LabelOptions, readLabeller, tabulate, tabulateExports } from "./tables.ts";
 
 /** One CSV file. */
 export interface CsvFile {
@@ -53,8 +54,9 @@ const csv = (header: readonly string[], rows: readonly (readonly string[])[]): s
 const joined = (cell: Cell): string => cell.join(LINE_JOIN);
 
 /**
- * Exports a validated logbook as CSV files, with the same content as the
- * printed logbook: one file for the holding and one per table. Every field
+ * Exports a validated logbook as CSV files: one for the holding and one per
+ * table, with the same content as the printed logbook, then one per kind of
+ * record that only the CUE document holds, such as sowings. Every field
  * is quoted, and any field a spreadsheet would run as a formula is kept as
  * text. Records that only ask the administration to delete something are
  * left out.
@@ -70,7 +72,7 @@ export function renderLogbookCsv(
   const t = tabulate(logbook, labeller.value);
   const files: CsvFile[] = [
     { name: "explotacion.csv", csv: csv(["Campo", "Valor"], t.holding) },
-    ...t.tables.map((table) => ({
+    ...[...t.tables, ...tabulateExports(logbook, labeller.value)].map((table) => ({
       name: `${table.file}.csv`,
       csv: csv(
         table.headers,

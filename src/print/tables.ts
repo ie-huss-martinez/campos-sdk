@@ -2,24 +2,31 @@
  * The logbook as tables ([ADR 0006](../../docs/adr/0006-printable-logbook-as-html.md),
  * [ADR 0007](../../docs/adr/0007-csv-export.md)): which columns each kind of
  * record has, what each cell says and in what order the records come. The
- * HTML and CSV renderers only format these tables. Text is unescaped here;
- * each renderer escapes it for its own format.
+ * HTML and CSV renderers only format these tables, and the CSV renderer also
+ * those of {@link tabulateExports}. Text is unescaped here; each renderer
+ * escapes it for its own format.
  */
 import { type CatalogueName, type Catalogues, codeKey, readCatalogues } from "../catalogues.ts";
 import type { Result } from "../issues.ts";
 import type {
+  CoveredDgc,
+  CropChange,
   CropDelimitation,
   DgcReference,
   DgcWithArea,
   Equipment,
   Fertilisation,
   FertilisationPlan,
+  FieldOperation,
+  Harvest,
   Irrigation,
   Logbook,
+  Machinery,
   NutrientShare,
   OwnEquipment,
   Parcel,
   SoilAnalysis,
+  Sowing,
   StaffMember,
   Treatment,
   WaterSource,
@@ -146,6 +153,9 @@ const sigpac = (d: CropDelimitation): string => {
   return `SIGPAC ${s.province}:${s.municipality}:${s.aggregate}:${s.zone}:${s.polygon}:${s.parcel}:${s.enclosure}`;
 };
 
+/** Compares two ISO dates, which sort as text. */
+const compareDates = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** Records in date order, then by identifier, leaving out deletion requests. */
 const ordered = <T extends { readonly id: number; readonly deleted?: boolean }>(
   records: readonly T[] | undefined,
@@ -153,7 +163,7 @@ const ordered = <T extends { readonly id: number; readonly deleted?: boolean }>(
 ): T[] =>
   (records ?? [])
     .filter((record) => record.deleted !== true)
-    .sort((a, b) => (dateOf(a) < dateOf(b) ? -1 : dateOf(a) > dateOf(b) ? 1 : a.id - b.id));
+    .sort((a, b) => compareDates(dateOf(a), dateOf(b)) || a.id - b.id);
 
 const equipment = (
   e: Equipment & { readonly reganip?: string; readonly regfer?: string },
@@ -469,7 +479,172 @@ function planRow(p: FertilisationPlan, l: Labeller): Cell[] {
   ];
 }
 
-/** The logbook as tables: the holding, then one table per kind of record. */
+/** A crop delimitation with the area concerned and the soil covers on it. */
+const coveredDgc = (l: Labeller, dgc: CoveredDgc): string => {
+  const covers = l.codes("coverType", dgc.covers);
+  return covers.length === 0
+    ? l.dgcWithArea(dgc)
+    : `${l.dgcWithArea(dgc)}; cubierta: ${covers.join(", ")}`;
+};
+
+/** The machines used in an activity, one per line. */
+const machineryLines = (l: Labeller, list: readonly Machinery[] | undefined): string[] =>
+  (list ?? []).map(
+    (m) =>
+      `${l.named("machineryTypeUne", m.machineryTypeUne, "UNE")}: ${number(m.power)} ${l.label("unit", m.powerUnit)}, ${l.label("energyType", m.energyType)}, ${m.repetitions} × ${number(m.duration)} h/ha`,
+  );
+
+const amount = (name: string, value: number | undefined, unit = ""): string | undefined =>
+  value === undefined ? undefined : `${name}: ${number(value)}${unit}`;
+
+const flag = (name: string, value: boolean | undefined): string | undefined =>
+  value === undefined ? undefined : `${name}: ${yesNo(value)}`;
+
+function cropChangeRow(c: CropChange, l: Labeller): Cell[] {
+  return [
+    lines([l.dgc(c)]),
+    lines([c.to === undefined ? `Desde ${date(c.from)}` : period(c.from, c.to)]),
+    lines([l.code("crop", c.crop), l.code("variety", c.variety)]),
+    lines([c.irrigated ? "Regadío" : "Secano", l.code("croppingSystem", c.croppingSystem)]),
+  ];
+}
+
+function sowingRow(s: Sowing, l: Labeller): Cell[] {
+  return [
+    lines([period(s.start, s.end)]),
+    lines([
+      s.kind === "sowing" ? "Siembra" : "Plantación",
+      s.directSowing === true ? "Siembra directa" : undefined,
+      s.reseeding === true ? "Resiembra" : undefined,
+    ]),
+    lines(s.dgcs.map((dgc) => l.dgcWithArea(dgc))),
+    lines([
+      amount("Semilla", s.quantity, " kg"),
+      amount("Dosis de siembra", s.seedDose),
+      amount("Unidades de siembra de remolacha", s.beetUnits),
+      s.plantingFrame === undefined ? undefined : `Marco de plantación: ${s.plantingFrame}`,
+      amount("Densidad", s.plantingDensity, " plantas/ha"),
+    ]),
+    lines([
+      flag("Tratado", s.materialTreated),
+      flag("Adquirido", s.materialAcquired),
+      s.acquiredOn === undefined ? undefined : `Fecha de adquisición: ${date(s.acquiredOn)}`,
+      s.lot === undefined ? undefined : `Lote ${s.lot}`,
+    ]),
+    lines([s.floodingDate === undefined ? undefined : date(s.floodingDate)]),
+    lines(machineryLines(l, s.machinery)),
+  ];
+}
+
+function harvestRow(h: Harvest, l: Labeller): Cell[] {
+  return [
+    lines([period(h.start, h.end)]),
+    lines([
+      h.kind === "harvest" ? "Cosecha o recolección" : "Siega",
+      h.leftUnharvested ? "Sin cosechado por razones medioambientales" : undefined,
+    ]),
+    lines(
+      h.dgcs.map((dgc) =>
+        dgc.product === undefined
+          ? coveredDgc(l, dgc)
+          : `${coveredDgc(l, dgc)}; producto: ${l.label("plantProduct", dgc.product)}`,
+      ),
+    ),
+    lines([
+      h.quantity === undefined
+        ? undefined
+        : [number(h.quantity), l.code("unit", h.unit)].filter(Boolean).join(" "),
+    ]),
+    lines(l.codes("harvestPurpose", h.purposes)),
+    lines([
+      ...l.codes("cropResidueDestination", h.residueDestinations),
+      flag("Restos segados depositados en el suelo", h.residuesLeftOnSoil),
+    ]),
+    lines([
+      flag("Semillas para siembra", h.seedsObtained),
+      flag("Plantas o plantones para plantación", h.plantsObtained),
+    ]),
+    lines(machineryLines(l, h.machinery)),
+  ];
+}
+
+function fieldOperationRow(o: FieldOperation, l: Labeller): Cell[] {
+  return [
+    lines([period(o.start, o.end)]),
+    lines(o.dgcs.map((dgc) => coveredDgc(l, dgc))),
+    lines([l.code("fieldOperationType", o.type)]),
+    lines([
+      flag("Restos de desbroce depositados en el suelo", o.clearingResiduesLeftOnSoil),
+      flag("Restos de poda depositados en el suelo", o.pruningResiduesLeftOnSoil),
+    ]),
+    lines(machineryLines(l, o.machinery)),
+  ];
+}
+
+/**
+ * The tables of what the CUE document holds and RD 1311/2012, Annex III,
+ * Part I doesn't ask for. They are exported as CSV, and aren't part of the
+ * printed logbook ([ADR 0010](../../docs/adr/0010-crop-activities.md)).
+ */
+export function tabulateExports(logbook: Logbook, l: Labeller): Table[] {
+  const table = (
+    file: string,
+    title: string,
+    headers: readonly string[],
+    rows: readonly (readonly Cell[])[],
+  ): Table => ({ file, title, headers, rows });
+  // Changes of crop have no identifier: by date, then in the order given,
+  // which a sort keeps for equal dates.
+  const changes = [...(logbook.cropChanges ?? [])].sort((a, b) => compareDates(a.from, b.from));
+  return [
+    table(
+      "cambios-de-cultivo",
+      "Cambios de cultivo",
+      ["Parcela", "Vigencia", "Cultivo y variedad", "Sistema de cultivo"],
+      changes.map((change) => cropChangeRow(change, l)),
+    ),
+    table(
+      "siembra",
+      "Siembra y plantación",
+      [
+        "Fecha",
+        "Tipo",
+        "Parcela y superficie",
+        "Material vegetal",
+        "Origen del material",
+        "Fecha de inundación",
+        "Maquinaria",
+      ],
+      ordered(logbook.sowings, (s) => s.start).map((s) => sowingRow(s, l)),
+    ),
+    table(
+      "labores",
+      "Labores culturales",
+      ["Fecha", "Parcela y superficie", "Labor", "Restos", "Maquinaria"],
+      ordered(logbook.fieldOperations, (o) => o.start).map((o) => fieldOperationRow(o, l)),
+    ),
+    table(
+      "cosecha",
+      "Cosecha, recolección y siega",
+      [
+        "Fecha",
+        "Tipo",
+        "Parcela, superficie y producto",
+        "Cantidad",
+        "Finalidad",
+        "Restos vegetales",
+        "Material obtenido",
+        "Maquinaria",
+      ],
+      ordered(logbook.harvests, (h) => h.start).map((h) => harvestRow(h, l)),
+    ),
+  ];
+}
+
+/**
+ * The printed logbook as tables: the holding, then one table per kind of
+ * record that Annex III, Part I asks for.
+ */
 export function tabulate(logbook: Logbook, l: Labeller): Tabulated {
   const table = (
     file: string,

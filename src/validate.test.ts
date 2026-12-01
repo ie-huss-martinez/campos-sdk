@@ -58,6 +58,16 @@ describe("validateLogbook", () => {
     "parcels.0",
     "soilAnalyses.0",
     "soilAnalyses.0.heavyMetals",
+    "cropChanges.0",
+    "sowings.0",
+    "sowings.0.dgcs.0",
+    "sowings.0.machinery.0",
+    "harvests.0",
+    "harvests.0.dgcs.0",
+    "harvests.0.machinery.0",
+    "fieldOperations.0",
+    "fieldOperations.0.dgcs.0",
+    "fieldOperations.0.machinery.0",
   ])("rejects %s when it isn't an object", (path) => {
     const input = full();
     const segments = path.split(".");
@@ -615,7 +625,7 @@ describe("catalogue snapshots", () => {
     variety: [{ code: 101 }],
     croppingSystem: [{ code: 2 }],
     phenologicalStage: [{ code: 3 }],
-    coverType: [{ code: 2 }],
+    coverType: [{ code: 2 }, { code: 3 }],
     disease: [{ code: 11 }],
     pest: [{ code: 12 }],
     weed: [{ code: 13 }],
@@ -641,6 +651,10 @@ describe("catalogue snapshots", () => {
     irrigationGoodPractice: [{ code: 1 }, { code: 2 }],
     irrigationSystem: [{ code: 2 }],
     waterOrigin: [{ code: 1 }, { code: 2 }],
+    plantProduct: [{ code: 30 }],
+    harvestPurpose: [{ code: 1 }],
+    cropResidueDestination: [{ code: 2 }],
+    fieldOperationType: [{ code: 4 }],
   };
 
   it("accepts codes in the snapshot", () => {

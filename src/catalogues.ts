@@ -78,6 +78,14 @@ export const CATALOGUE_NAMES = [
   "analysisType",
   /** "Tipo de sustancias activas", of an analysis. */
   "analysedSubstance",
+  /** "Producto vegetal": what a harvest yields. */
+  "plantProduct",
+  /** "Finalidad de la cosecha". */
+  "harvestPurpose",
+  /** "Destino del resto vegetal". */
+  "cropResidueDestination",
+  /** "Tipo de labor". */
+  "fieldOperationType",
 ] as const;
 
 /** The name of a catalogue the model's codes come from. */

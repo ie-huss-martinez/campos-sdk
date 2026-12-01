@@ -189,6 +189,20 @@ describe("renderLogbookHtml", () => {
     expect(output.indexOf("01/08/2026")).toBeLessThan(output.indexOf("15/09/2026"));
   });
 
+  it("prints what Annex III asks for, and leaves the other tables to the export", () => {
+    const output = html(fullLogbook);
+    for (const title of [
+      "Cambios de cultivo",
+      "Siembra y plantación",
+      "Labores culturales",
+      "Cosecha, recolección y siega",
+    ]) {
+      expect(output).not.toContain(title);
+    }
+    expect(output).not.toContain("LOTE-2026-001");
+    expect(output.match(/<h2>/g)).toHaveLength(11);
+  });
+
   it("says so when a section has no records", () => {
     const output = html(minimalLogbook);
     expect(output.match(/Sin registros\./g)).toHaveLength(9);

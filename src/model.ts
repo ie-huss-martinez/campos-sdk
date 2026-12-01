@@ -38,6 +38,14 @@ export interface Logbook {
   readonly parcels?: readonly Parcel[];
   /** Soil data, from analyses or provincial maps: Annex III, Part I, A.3. Analyses are `Analitica` in the CUE document. */
   readonly soilAnalyses?: readonly SoilAnalysis[];
+  /** Changes of crop on a crop delimitation (`CambioCultivoDGC`). */
+  readonly cropChanges?: readonly CropChange[];
+  /** Sowings and plantings (`SiembraPlantacion`). */
+  readonly sowings?: readonly Sowing[];
+  /** Harvests and mowings (`Cosecha`). */
+  readonly harvests?: readonly Harvest[];
+  /** Field operations, such as tillage, pruning and clearing (`LaboresCulturales`). */
+  readonly fieldOperations?: readonly FieldOperation[];
 }
 
 /** The holding the logbook belongs to. */
@@ -569,4 +577,160 @@ export interface Irrigation {
   readonly goodPractices?: readonly number[];
   /** `DGCs`, at least one. */
   readonly dgcs: readonly DgcWithArea[];
+}
+
+/**
+ * A change of crop on a crop delimitation the register knows, or on one the
+ * holding declared (`CambioCultivoDGC`). The CUE document gives it no
+ * identifier of its own and no way to ask for its deletion.
+ */
+export type CropChange = DgcReference & {
+  /** `FechaInicio`. */
+  readonly from: string;
+  /** `FechaFin`. */
+  readonly to?: string;
+  /** `Cultivo`. Catalogue `crop`. */
+  readonly crop: number;
+  /** `Variedad`. Catalogue `variety`. */
+  readonly variety: number;
+  /** Irrigated (`SistemaExplotacion` `R`) or dryland (`S`). */
+  readonly irrigated: boolean;
+  /** `SistCultivo`. Catalogue `croppingSystem`. */
+  readonly croppingSystem: number;
+};
+
+/**
+ * A machine used in a sowing, a harvest or a field operation (`Maquinaria`).
+ * Recording machinery is voluntary (Anexo V 3.11); a machine that is recorded
+ * gives every field, as Anexo VI's descriptor marks them all compulsory.
+ */
+export interface Machinery {
+  /** `TipoMaquinariaUNE`, up to 12 characters. Catalogue `machineryTypeUne`. */
+  readonly machineryTypeUne: string;
+  /** The tractor's or self-propelled machine's power (`PotenciaMaquinaria`), two decimals. */
+  readonly power: number;
+  /** `UnidadesMedida` of the power. Catalogue `unit`. */
+  readonly powerUnit: number;
+  /** `TipoEnergia`. Catalogue `energyType`. */
+  readonly energyType: number;
+  /** `NumRepeticiones`, up to 999. */
+  readonly repetitions: number;
+  /**
+   * The duration of each repetition, in hours per hectare (`Duracion`), two
+   * decimals. The CUE 3.11.4 schema types it as a whole number, so that
+   * version can only hold whole hours.
+   */
+  readonly duration: number;
+}
+
+/** A crop delimitation an activity applies to, with the area concerned and the soil covers on it. */
+export type CoveredDgc = DgcWithArea & {
+  /** Soil covers (`Cubiertas.TipoCobertura`). Catalogue `coverType`. */
+  readonly covers?: readonly number[];
+};
+
+/** A crop delimitation that was harvested. */
+export type HarvestDgc = CoveredDgc & {
+  /** The product harvested (`ProductoCosechado`). Catalogue `plantProduct`. */
+  readonly product?: number;
+};
+
+/** A sowing or a planting (`SiembraPlantacion`). */
+export interface Sowing {
+  /** `IdAjenaSiembraPlant`, up to 10 digits. Allocated by the application's server, never reused. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** A sowing (`SiembraPlantacion` 1) or a planting (0). */
+  readonly kind: "sowing" | "planting";
+  /** `FechaInicio`. */
+  readonly start: string;
+  /** `FechaFin`. */
+  readonly end: string;
+  /** Direct sowing, with no tillage (`SiembraDirecta`). */
+  readonly directSowing?: boolean;
+  /**
+   * `DosisSiembra`, two decimals: kilograms per hectare for a sowing, units
+   * per hectare for a planting (Anexo V 3.11). The CUE 3.11.4 schema has no
+   * field for its unit.
+   */
+  readonly seedDose?: number;
+  /** The date the crop was flooded, for rice (`FechaInundacion`). */
+  readonly floodingDate?: string;
+  /** The seed or plants were treated (`MaterialTratado`). */
+  readonly materialTreated: boolean;
+  /** The seed or plants were bought (`MaterialAdquirido`). */
+  readonly materialAcquired: boolean;
+  /** When they were bought (`FechaAdquisicion`). Required when `materialAcquired` is true. */
+  readonly acquiredOn?: string;
+  /** The lot of the seed bought (`NumLote`), up to 50 characters. */
+  readonly lot?: string;
+  /** A reseeding, on pasture (`Resiembra`). */
+  readonly reseeding?: boolean;
+  /** `DGCs`, at least one, each with the area sown or planted (`SuperficieCultivada`). */
+  readonly dgcs: readonly DgcWithArea[];
+  /** Kilograms of seed used (`Cantidad`), two decimals. The CUE 3.11.4 schema requires it. */
+  readonly quantity?: number;
+  /** The spacing between plants and rows, in metres (`MarcoPlantacion`), up to 20 characters. A planting gives this or `plantingDensity`. */
+  readonly plantingFrame?: string;
+  /**
+   * Plants per hectare (`DensidadPlantacion`), two decimals. UNVERIFIED: its
+   * limit. Anexo VI's descriptor (3.11.4) types it `number(6,2)` and gives
+   * the format `9999999.99`; the larger is accepted here.
+   */
+  readonly plantingDensity?: number;
+  /** Sowing units of sugar beet (`UnidadesRemolacha`), two decimals. */
+  readonly beetUnits?: number;
+  readonly machinery?: readonly Machinery[];
+}
+
+/** A harvest or a mowing (`Cosecha`). */
+export interface Harvest {
+  /** `IdAjenaCosecha`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** A harvest (`CosechaSiega` 1) or a mowing (0). */
+  readonly kind: "harvest" | "mowing";
+  /** `FechaInicio`. */
+  readonly start: string;
+  /** `FechaFin`. */
+  readonly end: string;
+  /** The amount harvested (`Cantidad`), two decimals. */
+  readonly quantity?: number;
+  /** `Unidad` of the quantity. Catalogue `unit`. */
+  readonly unit?: number;
+  /** `DGCs`, at least one. */
+  readonly dgcs: readonly HarvestDgc[];
+  /** What the harvest is for (`FinalidadCosecha.IdFinalidad`). Catalogue `harvestPurpose`. */
+  readonly purposes?: readonly number[];
+  /** Where the crop residues go (`DestinoRestoVeg.IdDestinoRest`). Catalogue `cropResidueDestination`. */
+  readonly residueDestinations?: readonly number[];
+  /** Seed for sowing was obtained (`SemillasSiembra`). */
+  readonly seedsObtained: boolean;
+  /** Plants, parts of plants or seedlings for planting were obtained (`Plantas`). */
+  readonly plantsObtained: boolean;
+  /** Left unharvested for environmental reasons (`SinCosechado`). */
+  readonly leftUnharvested: boolean;
+  /** The mown residues were left on the soil (`DepositadoSuelo`). */
+  readonly residuesLeftOnSoil: boolean;
+  readonly machinery?: readonly Machinery[];
+}
+
+/** A field operation, such as tillage, pruning or clearing (`LaboresCulturales`). */
+export interface FieldOperation {
+  /** `IdAjenaLabor`, up to 10 digits. */
+  readonly id: number;
+  readonly deleted?: boolean;
+  /** `FechaInicio`. */
+  readonly start: string;
+  /** `FechaFin`. */
+  readonly end: string;
+  /** `TipoLabor`. Catalogue `fieldOperationType`. */
+  readonly type: number;
+  /** The cleared residues were left on the soil (`DepositadoSueloDesb`). */
+  readonly clearingResiduesLeftOnSoil?: boolean;
+  /** The pruning residues were left on the soil (`DepositadoSueloPoda`). */
+  readonly pruningResiduesLeftOnSoil?: boolean;
+  readonly machinery?: readonly Machinery[];
+  /** `DGCs`, at least one. */
+  readonly dgcs: readonly CoveredDgc[];
 }

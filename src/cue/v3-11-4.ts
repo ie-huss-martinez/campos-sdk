@@ -6,6 +6,8 @@
 import type { Issue, PathSegment } from "../issues.ts";
 import { type JsonValue, rawInteger, writeJson } from "../json.ts";
 import type {
+  CoveredDgc,
+  CropChange,
   CropDelimitation,
   DgcReference,
   DgcWithArea,
@@ -13,10 +15,14 @@ import type {
   Fertilisation,
   FertilisationPlan,
   FertiliserEquipment,
+  FieldOperation,
+  Harvest,
   Irrigation,
   Logbook,
+  Machinery,
   NutrientShare,
   SoilAnalysis,
+  Sowing,
   Treatment,
   TreatmentDgc,
   TreatmentEquipment,
@@ -327,6 +333,99 @@ const irrigation = (r: Irrigation): JsonObject =>
     ["DGCs", r.dgcs.map(dgcWithArea)],
   ]);
 
+const cropChange = (c: CropChange): JsonObject =>
+  object([
+    ...dgcKeys(c),
+    ["FechaInicio", cueDate(c.from)],
+    ["FechaFin", cueDate(c.to)],
+    ["Cultivo", c.crop],
+    ["Variedad", c.variety],
+    ["SistemaExplotacion", c.irrigated ? "R" : "S"],
+    ["SistCultivo", c.croppingSystem],
+  ]);
+
+const machine = (m: Machinery): JsonObject =>
+  object([
+    ["TipoMaquinariaUNE", m.machineryTypeUne],
+    ["PotenciaMaquinaria", m.power],
+    ["UnidadesMedida", m.powerUnit],
+    ["TipoEnergia", m.energyType],
+    ["NumRepeticiones", m.repetitions],
+    ["Duracion", m.duration],
+  ]);
+
+const coveredDgc = (dgc: CoveredDgc): JsonObject =>
+  object([
+    ...dgcKeys(dgc),
+    ["Superficie", dgc.area],
+    ["Cubiertas", codes("TipoCobertura", dgc.covers)],
+  ]);
+
+const sowing = (s: Sowing): JsonObject =>
+  object([
+    ["IdAjenaSiembraPlant", s.id],
+    ["Borrar", s.deleted],
+    ["SiembraPlantacion", s.kind === "sowing" ? 1 : 0],
+    ["FechaInicio", cueDate(s.start)],
+    ["FechaFin", cueDate(s.end)],
+    ["SiembraDirecta", s.directSowing],
+    ["DosisSiembra", s.seedDose],
+    ["FechaInundacion", cueDate(s.floodingDate)],
+    ["MaterialTratado", s.materialTreated],
+    ["MaterialAdquirido", s.materialAcquired],
+    ["FechaAdquisicion", cueDate(s.acquiredOn)],
+    ["NumLote", s.lot],
+    ["Resiembra", s.reseeding],
+    ["DGCs", s.dgcs.map((dgc) => object([...dgcKeys(dgc), ["SuperficieCultivada", dgc.area]]))],
+    ["Cantidad", s.quantity],
+    ["MarcoPlantacion", s.plantingFrame],
+    ["DensidadPlantacion", s.plantingDensity],
+    ["UnidadesRemolacha", s.beetUnits],
+    ["Maquinaria", s.machinery?.map(machine)],
+  ]);
+
+const harvest = (h: Harvest): JsonObject =>
+  object([
+    ["IdAjenaCosecha", h.id],
+    ["Borrar", h.deleted],
+    ["CosechaSiega", h.kind === "harvest" ? 1 : 0],
+    ["FechaInicio", cueDate(h.start)],
+    ["FechaFin", cueDate(h.end)],
+    ["Cantidad", h.quantity],
+    ["Unidad", h.unit],
+    [
+      "DGCs",
+      h.dgcs.map((dgc) =>
+        object([
+          ...dgcKeys(dgc),
+          ["ProductoCosechado", dgc.product],
+          ["Superficie", dgc.area],
+          ["Cubiertas", codes("TipoCobertura", dgc.covers)],
+        ]),
+      ),
+    ],
+    ["FinalidadCosecha", codes("IdFinalidad", h.purposes)],
+    ["DestinoRestoVeg", codes("IdDestinoRest", h.residueDestinations)],
+    ["SemillasSiembra", h.seedsObtained],
+    ["Plantas", h.plantsObtained],
+    ["SinCosechado", h.leftUnharvested],
+    ["DepositadoSuelo", h.residuesLeftOnSoil],
+    ["Maquinaria", h.machinery?.map(machine)],
+  ]);
+
+const fieldOperation = (o: FieldOperation): JsonObject =>
+  object([
+    ["IdAjenaLabor", o.id],
+    ["Borrar", o.deleted],
+    ["FechaInicio", cueDate(o.start)],
+    ["FechaFin", cueDate(o.end)],
+    ["TipoLabor", o.type],
+    ["DepositadoSueloDesb", o.clearingResiduesLeftOnSoil],
+    ["DepositadoSueloPoda", o.pruningResiduesLeftOnSoil],
+    ["Maquinaria", o.machinery?.map(machine)],
+    ["DGCs", o.dgcs.map(coveredDgc)],
+  ]);
+
 /** What version 3.11.4 requires, or can't hold, beyond the model's own rules. */
 function targetIssues(logbook: Logbook): Issue[] {
   const issues: Issue[] = [];
@@ -360,6 +459,87 @@ function targetIssues(logbook: Logbook): Issue[] {
       );
     }
   });
+  // The descriptor forbids, in one activity, crop delimitations with a soil
+  // cover beside others without one.
+  const mixedCovers = (
+    kind: string,
+    index: number,
+    recordId: number,
+    dgcs: ReadonlyArray<{ readonly covers?: readonly number[] }>,
+  ): void => {
+    const covered = dgcs.filter((dgc) => (dgc.covers?.length ?? 0) > 0).length;
+    if (covered > 0 && covered < dgcs.length) {
+      report(
+        "NOT_REPRESENTABLE",
+        [kind, index, "dgcs"],
+        recordId,
+        "CUE 3.11.4 can't hold, in one activity, crop delimitations with a soil cover and others without; record them as two activities.",
+      );
+    }
+  };
+  // The schema types a machine's duration as a whole number, though the
+  // descriptor gives it two decimals, and forbids two identical machines.
+  const machinery = (
+    kind: string,
+    index: number,
+    recordId: number,
+    list: readonly Machinery[] | undefined,
+  ): void => {
+    const seen = new Set<string>();
+    list?.forEach((m, at) => {
+      if (!Number.isInteger(m.duration)) {
+        report(
+          "NOT_REPRESENTABLE",
+          [kind, index, "machinery", at, "duration"],
+          recordId,
+          "CUE 3.11.4's schema takes a machine's duration only as a whole number.",
+        );
+      }
+      const written = writeJson(machine(m));
+      if (seen.has(written)) {
+        report(
+          "NOT_REPRESENTABLE",
+          [kind, index, "machinery", at],
+          recordId,
+          "CUE 3.11.4's schema can't hold two identical machines in one activity; add the repetitions to one of them.",
+        );
+      }
+      seen.add(written);
+    });
+  };
+  logbook.treatments?.forEach((t, index) => {
+    mixedCovers("treatments", index, t.id, t.dgcs);
+  });
+  logbook.sowings?.forEach((s, index) => {
+    const path = ["sowings", index];
+    if (s.quantity === undefined) {
+      report(
+        "REQUIRED_BY_TARGET",
+        [...path, "quantity"],
+        s.id,
+        "CUE 3.11.4's schema requires the kilograms of seed (Cantidad) of a sowing or planting.",
+      );
+    }
+    if (s.acquiredOn === undefined) {
+      // UNVERIFIED: what to send for material that wasn't acquired. The
+      // schema requires the field and gives it no type; nothing official
+      // says which value stands for "not acquired", so none is written.
+      report(
+        "REQUIRED_BY_TARGET",
+        [...path, "acquiredOn"],
+        s.id,
+        "CUE 3.11.4's schema requires the acquisition date (FechaAdquisicion) of a sowing's or planting's material, even when it wasn't acquired.",
+      );
+    }
+    machinery("sowings", index, s.id, s.machinery);
+  });
+  logbook.harvests?.forEach((h, index) => {
+    mixedCovers("harvests", index, h.id, h.dgcs);
+    machinery("harvests", index, h.id, h.machinery);
+  });
+  logbook.fieldOperations?.forEach((o, index) => {
+    machinery("fieldOperations", index, o.id, o.machinery);
+  });
   logbook.soilAnalyses?.forEach((a, index) => {
     if (a.source === "laboratory" && a.material === undefined) {
       report(
@@ -383,12 +563,18 @@ export function renderCue3114(logbook: Logbook): {
     return { json: "", issues };
   }
   const h = logbook.holding;
-  const declared = logbook.cropDelimitations?.map(cropDelimitation) ?? [];
+  const holdingData = object([
+    ["AltaDGC", logbook.cropDelimitations?.map(cropDelimitation)],
+    ["CambioCultivoDGC", logbook.cropChanges?.map(cropChange)],
+  ]);
   const activities = object([
+    ["Cosecha", logbook.harvests?.map(harvest)],
+    ["SiembraPlantacion", logbook.sowings?.map(sowing)],
     ["TratamFito", logbook.treatments?.map(treatment)],
     ["Fertilizacion", logbook.fertilisations?.map(fertilisation)],
     ["PlanAbonado", logbook.fertilisationPlans?.map(fertilisationPlan)],
     ["Analitica", analyses(logbook).map(soilAnalysis)],
+    ["LaboresCulturales", logbook.fieldOperations?.map(fieldOperation)],
     ["Riego", logbook.irrigations?.map(irrigation)],
   ]);
   const notebook = object([
@@ -398,7 +584,7 @@ export function renderCue3114(logbook: Logbook): {
     ["IdCuaderno", h.notebookId],
     ["UnidadGestora", h.managingUnitNif],
     ["CodigoRea", h.reaCode],
-    ["DatosExplotacion", declared.length === 0 ? undefined : { AltaDGC: declared }],
+    ["DatosExplotacion", Object.keys(holdingData).length === 0 ? undefined : holdingData],
     ["ActividadesExplotacion", Object.keys(activities).length === 0 ? undefined : activities],
   ]);
   return { json: writeJson({ CUADERNO: [notebook] }), issues };

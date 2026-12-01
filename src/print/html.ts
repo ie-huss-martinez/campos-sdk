@@ -98,7 +98,8 @@ export function renderLogbookHtml(
     "<body>",
     `<h1>${escapeHtml(t.title)}</h1>`,
     section(t.holdingTitle, `<table class="holding"><tbody>${holding}</tbody></table>`),
-    ...t.tables.map(table),
+    // Only what Annex III, Part I asks for; the other tables are exported as CSV.
+    ...t.tables.filter((each) => each.printed).map(table),
     "</body>",
     "</html>",
     "",

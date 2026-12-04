@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-04
+- **Corrected:** 2026-12-04, in 0.3.1. The annex-iii target first kept the model's requirement of values the annex doesn't ask for: whether equipment was used by hand, whether a sewage-sludge document was used, a fertigation's water, nitric nitrogen and phosphorus, the weight of treated seed and the weight of a harvested product treated. Only the CUE target requires them now, as items B.e, B.f, B.h, C.i and C.l below say.
 - **Amends:** [ADR 0005](0005-logbook-model-validation-and-cue-api.md), whose validation required every code the CUE document needs, and [ADR 0006](0006-printable-logbook-as-html.md), whose renderer took only that logbook
 
 ## Context
@@ -60,15 +61,15 @@ Each line names the annex's item, the model's field and what the target requires
 - b. Parcel, premises or means of transport: `dgcs` or `buildings`, required by the model already.
 - c. Pest to control: `targets`, with at least one code or one problem in `targets.labels`.
 - d. Applicator and, where there is one, adviser: `applicators` (ROPO) required by the model already; `adviser` optional.
-- e. Crop, with species and variety: on a declared crop delimitation, crop and variety each as a code or in words. A delimitation of the register is described by the application's label, as before. For treated seed, the crop as a code or in words, and the product used: at least one product, each with its trade name, registration number or exceptional authorisation. For a post-harvest treatment, the product treated as a code or in words.
-- f. Area treated, in hectares: on a treatment on the land, each crop delimitation's `area`, required. The volume of a building, "en los casos en que proceda": optional, as before.
+- e. Crop, with species and variety: on a declared crop delimitation, crop and variety each as a code or in words. A delimitation of the register is described by the application's label, as before. For treated seed, the crop as a code or in words, and the product used: at least one product, each with its trade name, registration number or exceptional authorisation; the seed's weight, `quantity`, isn't asked. For a post-harvest treatment, the product treated as a code or in words.
+- f. Area treated, in hectares: on a treatment on the land, each crop delimitation's `area`, required. The volume of a building, "en los casos en que proceda": optional, as before. The weight of a harvested product treated, `quantity`, isn't asked.
 - g. Product's trade name and registration number: `tradeName` required by the model already; `registrationNumber`, or `activeSubstance` for an exceptional authorisation, required. A non-chemical measure gives its type as a code or in words.
-- h. Equipment, with its registration: required by the model already.
+- h. Equipment, with its registration: required by the model already. Whether it was used by hand, `manual`, isn't asked.
 - i. Kilograms or litres: a dose or quantity, required by the model already, and its `unit` as a code or in words.
 - j. Assessment of efficacy: `efficacy` as a code or in words, on the land, of harvested products and of buildings. For treated seed the model leaves it optional, as before.
 - k. Other observations: `notes`, optional.
 
-The CUE's justifications (`justifications`), product type and seed treatment aren't in the annex: optional for this target.
+The CUE's justifications (`justifications`), product type and seed treatment aren't in the annex: optional for this target, as are the values B.e, B.f and B.h say aren't asked.
 
 **C, fertilisation and irrigation:**
 
@@ -79,16 +80,16 @@ The CUE's justifications (`justifications`), product type and seed treatment are
 - e. Supplier and its REGA, NIF or NIMA: optional, as the model holds them.
 - f. Way of application, including fertigation and its system: `application.method` as a code or in words; a fertigation's `irrigationSystem` as a code or in words.
 - g. Machine: optional, as the annex says.
-- h, i. Agronomic value and heavy metals in sludge, "en su caso": optional; a nutrient that is given names its `type` as a code or in words.
+- h, i. Agronomic value and heavy metals in sludge, "en su caso": optional; a nutrient that is given names its `type` as a code or in words. Whether a sewage-sludge document was used, `application.sewageSludge`, isn't asked: C.i asks only for the metals.
 - j. Dose: `application.dose`, required, with its `unit` as a code or in words.
 - k. Service company: optional.
-- l. Irrigation water, where art. 17 applies: a fertigation's water, nitric nitrogen and phosphorus, each with its unit as a code or in words; an irrigation's water with its `unit` as a code or in words. An irrigation's `system` is optional.
+- l. Irrigation water, "en el caso del regadío y siempre que se cumplan los requisitos del artículo 17". A record can't tell whether article 17 applies, so a fertigation's water (`quantity` or `dose`), `nitrogenDose` and `phosphorusDose` are optional; each one given takes its unit as a code or in words. An irrigation's water is required by the model, with its `unit` as a code or in words. An irrigation's `system` is optional.
 
 Section C's items apply "para cada tratamiento", a fertiliser's application. An irrigation without fertiliser isn't one: the printed logbook keeps irrigations, as before, with their water and unit, and an irrigation's area stays optional.
 
 **Beyond the annex:** a fertilisation plan's previous crop takes a code or words, and is optional for this target. The blocks the printed logbook leaves out (sowings, harvests, field operations, changes of crop, soil covers, grazings, sales, energy and preventive measures) keep their model rules under both targets, codes included; an application without the codes leaves them out.
 
-The model's own rules hold for both targets: identifiers, dates, lengths, list bounds, the quantities a record holds, and the rules between fields.
+The model's own rules hold for both targets: identifiers, dates, lengths, list bounds, and the rules between fields. In the records sections B and C describe, a value the annex doesn't ask for is optional in the model and required by the CUE target alone, as every field "CUE 3.11.4 requires it" documents.
 
 ## Alternatives considered
 

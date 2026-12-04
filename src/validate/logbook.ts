@@ -26,6 +26,7 @@ import type {
   TreatmentEquipment,
   WaterSource,
 } from "../model.ts";
+import { TARGET_NAMES } from "../targets.ts";
 import {
   activityDates,
   activityHeader,
@@ -385,7 +386,8 @@ const treatmentEquipment =
     return build<TreatmentEquipment>({
       ...equipmentFields(f, check, ["roma", "reganip", "unregisteredId"]),
       reganip: optional(f, "reganip", textOf(12)),
-      manual: required(f, "manual", bool),
+      // Annex III, Part I, B.h asks only for the equipment's identification.
+      manual: requiredFor(f, "manual", bool, "cue-3.11.4"),
     });
   };
 
@@ -621,7 +623,8 @@ const application =
     check("unit", unit.code, [...path, "unit"]);
     return build<FertiliserApplication>({
       productName: optional(f, "productName", textOf(250)),
-      sewageSludge: required(f, "sewageSludge", bool),
+      // Annex III, Part I, C.i asks only for the metals in sludge.
+      sewageSludge: requiredFor(f, "sewageSludge", bool, "cue-3.11.4"),
       type: type.code,
       typeLabel: type.label,
       method: method.code,
@@ -656,14 +659,30 @@ const fertigation =
     if (f === undefined) {
       return undefined;
     }
-    if (countGiven(f, ["quantity", "dose"]) === 0) {
-      ctx.report("AT_LEAST_ONE", path, "Give the water's quantity or dose.");
+    // Annex III, Part I, C.l asks for the water, nitric nitrogen and
+    // phosphorus only where article 17 applies, which the record can't tell:
+    // the CUE requires them, and the Annex III target takes each unit where
+    // its value is given.
+    const water = countGiven(f, ["quantity", "dose"]) > 0;
+    if (!water && ctx.target === "cue-3.11.4") {
+      ctx.report(
+        "AT_LEAST_ONE",
+        path,
+        `${TARGET_NAMES[ctx.target]} requires the water's quantity or dose.`,
+        ctx.target,
+      );
     }
-    // Annex III, Part I, C.f and l.
+    // Annex III, Part I, C.f.
     const irrigationSystem = coded(f, "irrigationSystem", intOf(9), "both");
     check("irrigationSystem", irrigationSystem.code, [...path, "irrigationSystem"]);
-    const units = ["unit", "nitrogenUnit", "phosphorusUnit"].map((name) => {
-      const unit = coded(f, name, intOf(99), "both");
+    const units = (
+      [
+        ["unit", water],
+        ["nitrogenUnit", f.values.has("nitrogenDose")],
+        ["phosphorusUnit", f.values.has("phosphorusDose")],
+      ] as const
+    ).map(([name, given]) => {
+      const unit = coded(f, name, intOf(99), given ? "both" : "cue");
       check("unit", unit.code, [...path, name]);
       return unit;
     });
@@ -683,10 +702,10 @@ const fertigation =
       unitLabel: units[0]?.label,
       waterOrigins,
       meter: optional(f, "meter", textOf(14)),
-      nitrogenDose: required(f, "nitrogenDose", decimalOf(3, 2)),
+      nitrogenDose: requiredFor(f, "nitrogenDose", decimalOf(3, 2), "cue-3.11.4"),
       nitrogenUnit: units[1]?.code,
       nitrogenUnitLabel: units[1]?.label,
-      phosphorusDose: required(f, "phosphorusDose", decimalOf(3, 2)),
+      phosphorusDose: requiredFor(f, "phosphorusDose", decimalOf(3, 2), "cue-3.11.4"),
       phosphorusUnit: units[2]?.code,
       phosphorusUnitLabel: units[2]?.label,
       energyType,

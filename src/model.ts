@@ -365,8 +365,8 @@ export interface Equipment {
 export interface TreatmentEquipment extends Equipment {
   /** REGANIP registration (`NumREGANIP`), up to 12 characters. */
   readonly reganip?: string;
-  /** Applied by hand (`AplicacionManual`). */
-  readonly manual: boolean;
+  /** Applied by hand (`AplicacionManual`). CUE 3.11.4 requires it; Annex III, Part I, B.h asks only for the equipment's identification. */
+  readonly manual?: boolean;
 }
 
 /** Equipment that applied a fertiliser. */
@@ -535,8 +535,8 @@ export interface FertiliserMaterial {
 export interface FertiliserApplication {
   /** `NombreProducto`, up to 250 characters. */
   readonly productName?: string;
-  /** A sewage-sludge application document was used (`AplicacionLodos`). */
-  readonly sewageSludge: boolean;
+  /** A sewage-sludge application document was used (`AplicacionLodos`). CUE 3.11.4 requires it; Annex III, Part I, C.i asks only for the metals in sludge. */
+  readonly sewageSludge?: boolean;
   /** `TipoFertilizacion`. Catalogue `fertilisationType`. CUE 3.11.4 requires it; Annex III, Part I, C.c takes it or `typeLabel`. */
   readonly type?: number;
   /** The kind of treatment in words, such as `Abonado de fondo`, up to 150 characters. */
@@ -561,11 +561,11 @@ export interface Fertigation {
   readonly irrigationSystem?: number;
   /** The irrigation system in words, such as `Goteo`, up to 150 characters. */
   readonly irrigationSystemLabel?: string;
-  /** Water applied (`Cantidad`), two decimals. Give a quantity or a dose. */
+  /** Water applied (`Cantidad`), two decimals. CUE 3.11.4 requires a quantity or a dose; Annex III, Part I, C.l asks for the water only where article 17 applies. */
   readonly quantity?: number;
-  /** Irrigation dose (`Dosis`), two decimals. Give a quantity or a dose. */
+  /** Irrigation dose (`Dosis`), two decimals. CUE 3.11.4 requires a quantity or a dose. */
   readonly dose?: number;
-  /** `Unidad` of the quantity or dose. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `unitLabel`. */
+  /** `Unidad` of the quantity or dose. Catalogue `unit`. CUE 3.11.4 requires it; with a quantity or dose, Annex III, Part I, C.l takes it or `unitLabel`. */
   readonly unit?: number;
   /** The unit in words, such as `m³/ha`, up to 150 characters. */
   readonly unitLabel?: string;
@@ -573,15 +573,15 @@ export interface Fertigation {
   readonly waterOrigins?: readonly number[];
   /** `NumContador`, up to 14 characters. */
   readonly meter?: string;
-  /** Nitric nitrogen applied (`DosisN`), two decimals. */
-  readonly nitrogenDose: number;
-  /** `UnidadDosisN`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `nitrogenUnitLabel`. */
+  /** Nitric nitrogen applied (`DosisN`), two decimals. CUE 3.11.4 requires it; Annex III, Part I, C.l asks for it only where article 17 applies. */
+  readonly nitrogenDose?: number;
+  /** `UnidadDosisN`. Catalogue `unit`. CUE 3.11.4 requires it; with a `nitrogenDose`, Annex III, Part I, C.l takes it or `nitrogenUnitLabel`. */
   readonly nitrogenUnit?: number;
   /** The unit in words, up to 150 characters. */
   readonly nitrogenUnitLabel?: string;
-  /** Phosphorus applied (`DosisP`), two decimals. */
-  readonly phosphorusDose: number;
-  /** `UnidadDosisP`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `phosphorusUnitLabel`. */
+  /** Phosphorus applied (`DosisP`), two decimals. CUE 3.11.4 requires it; Annex III, Part I, C.l asks for it only where article 17 applies. */
+  readonly phosphorusDose?: number;
+  /** `UnidadDosisP`. Catalogue `unit`. CUE 3.11.4 requires it; with a `phosphorusDose`, Annex III, Part I, C.l takes it or `phosphorusUnitLabel`. */
   readonly phosphorusUnit?: number;
   /** The unit in words, up to 150 characters. */
   readonly phosphorusUnitLabel?: string;
@@ -865,8 +865,8 @@ export interface TreatedSeedUse {
   readonly cropLabel?: string;
   /** The lot of the seed bought (`NumeroLote`), up to 10 characters. */
   readonly lot?: string;
-  /** Kilograms of seed bought or treated (`Cantidad`), two decimals. */
-  readonly quantity: number;
+  /** Kilograms of seed bought or treated (`Cantidad`), two decimals. CUE 3.11.4 requires it; Annex III, Part I, B.e asks for the product used, not the seed's weight. */
+  readonly quantity?: number;
   /** The products the seed was treated with. */
   readonly products?: readonly SeedTreatmentProduct[];
   /** `Eficacia`. Catalogue `efficacy`. The CUE 3.11.4 schema requires it. */
@@ -931,8 +931,8 @@ export interface PostHarvestTreatment {
   readonly product?: number;
   /** The product treated in words, up to 150 characters. */
   readonly productLabel?: string;
-  /** Kilograms of the product treated (`Cantidad`), two decimals. */
-  readonly quantity: number;
+  /** Kilograms of the product treated (`Cantidad`), two decimals. CUE 3.11.4 requires it; Annex III, Part I, B.f asks for no amount of harvested product. */
+  readonly quantity?: number;
   readonly targets: PostHarvestTargets;
   /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. CUE 3.11.4 requires it. */
   readonly justifications?: readonly number[];

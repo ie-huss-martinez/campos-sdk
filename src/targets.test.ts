@@ -48,6 +48,17 @@ const printed = (logbook: ValidLogbook | PrintableLogbook, options = {}): string
   return result.ok ? result.value.html : "";
 };
 
+/** Each value only the CUE needs, which Annex III, Part I doesn't ask for. */
+const cueOnly = (applicators: readonly string[]): Readonly<Record<string, undefined>> => ({
+  ...Object.fromEntries(applicators.map((path) => [`${path}.equipment.manual`, undefined])),
+  "fertilisations.0.application.sewageSludge": undefined,
+  "fertilisations.0.fertigation.quantity": undefined,
+  "fertilisations.0.fertigation.nitrogenDose": undefined,
+  "fertilisations.0.fertigation.phosphorusDose": undefined,
+  "treatedSeedUses.0.quantity": undefined,
+  "postHarvestTreatments.0.quantity": undefined,
+});
+
 describe("validation targets", () => {
   it("lists the CUE target first, as the default", () => {
     expect(VALIDATION_TARGETS).toEqual(["cue-3.11.4", "annex-iii"]);
@@ -280,6 +291,35 @@ describe("the annex-iii target", () => {
     ]);
   });
 
+  it("leaves out what only the CUE needs, and prints without it", () => {
+    const input = edited(wordedLogbook, {
+      ...cueOnly(["treatments.0.applicators.0", "treatments.1.applicators.0"]),
+      // Without its value, a unit's words aren't required either.
+      "fertilisations.0.fertigation.unitLabel": undefined,
+      "fertilisations.0.fertigation.nitrogenUnitLabel": undefined,
+      "fertilisations.0.fertigation.phosphorusUnitLabel": undefined,
+    });
+    expect(issues(input, "annex-iii")).toEqual([]);
+    const html = printed(printable(input));
+    expect(printed(printable(wordedLogbook))).toMatch(/>40 kg<.*>Melocotón, 2000 kg</s);
+    expect(html).toMatch(/>Melocotón</);
+    expect(html).not.toMatch(/ kg<|Agua:|N nítrico|P₂O₅:|aplicación manual/);
+    expect(renderLogbookCsv(printable(input)).ok).toBe(true);
+  });
+
+  it("requires a fertigation's unit wherever its value is given", () => {
+    const input = edited(wordedLogbook, {
+      "fertilisations.0.fertigation.unitLabel": undefined,
+      "fertilisations.0.fertigation.nitrogenUnitLabel": undefined,
+      "fertilisations.0.fertigation.phosphorusDose": undefined,
+      "fertilisations.0.fertigation.phosphorusUnitLabel": undefined,
+    });
+    expect(issues(input, "annex-iii")).toEqual([
+      "AT_LEAST_ONE at fertilisations.0.fertigation.unit (annex-iii)",
+      "AT_LEAST_ONE at fertilisations.0.fertigation.nitrogenUnit (annex-iii)",
+    ]);
+  });
+
   it("checks the words like any other text", () => {
     const input = edited(wordedLogbook, {
       "cropDelimitations.0.cropLabel": "x".repeat(151),
@@ -346,6 +386,23 @@ describe("the cue-3.11.4 target", () => {
       "REQUIRED at premisesTreatments.0.products.0.type (cue-3.11.4)",
       "REQUIRED at premisesTreatments.0.products.0.unit (cue-3.11.4)",
       "REQUIRED at premisesTreatments.0.efficacy (cue-3.11.4)",
+    ]);
+  });
+
+  it("still requires what only the CUE needs", () => {
+    const input = edited(
+      fullLogbook,
+      cueOnly(["treatments.0.applicators.0", "treatments.0.applicators.1"]),
+    );
+    expect(issues(input, "cue-3.11.4")).toEqual([
+      "REQUIRED at treatments.0.applicators.0.equipment.manual (cue-3.11.4)",
+      "REQUIRED at treatments.0.applicators.1.equipment.manual (cue-3.11.4)",
+      "REQUIRED at fertilisations.0.application.sewageSludge (cue-3.11.4)",
+      "AT_LEAST_ONE at fertilisations.0.fertigation (cue-3.11.4)",
+      "REQUIRED at fertilisations.0.fertigation.nitrogenDose (cue-3.11.4)",
+      "REQUIRED at fertilisations.0.fertigation.phosphorusDose (cue-3.11.4)",
+      "REQUIRED at treatedSeedUses.0.quantity (cue-3.11.4)",
+      "REQUIRED at postHarvestTreatments.0.quantity (cue-3.11.4)",
     ]);
   });
 

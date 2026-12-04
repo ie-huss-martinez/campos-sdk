@@ -595,7 +595,15 @@ function targetIssues(logbook: Logbook): Issue[] {
     recordId: number,
     message: string,
   ): void => {
-    issues.push(Object.freeze({ code, path: Object.freeze([...path]), recordId, message }));
+    issues.push(
+      Object.freeze({
+        code,
+        path: Object.freeze([...path]),
+        recordId,
+        target: "cue-3.11.4",
+        message,
+      }),
+    );
   };
   logbook.fertilisations?.forEach((f, index) => {
     const path = ["fertilisations", index];

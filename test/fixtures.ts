@@ -778,5 +778,215 @@ export const sparseLogbook = {
   energyUses: [{ id: 46 }],
 } as const;
 
+/**
+ * A logbook for the printed logbook only, as an application without FEGA's
+ * catalogue numbers holds it: crops, pests, units and efficacy in words,
+ * products by their registration number, pests with their EPPO codes in
+ * words. It holds every field RD 1311/2012, Annex III, Part I asks for, and
+ * no FEGA catalogue code (ADR 0012). The registration numbers are invented.
+ */
+export const wordedLogbook = {
+  holding: {
+    reaCode: "ES000000000006",
+    holderNif: "90000005Q",
+    name: "Huerta La Inventada",
+    address: "Paraje de la Muestra, 1, 00000 Pueblo Ficticio",
+    holderName: "Marta Supuesta Imaginaria",
+    protectedArea: "none",
+    staff: [
+      {
+        name: "Marta Supuesta Imaginaria",
+        ropo: "0000000000006S",
+        qualification: "professionalUser",
+      },
+    ],
+    ownEquipment: [
+      { name: "Atomizador arrastrado", roma: "ROMA-000009", lastInspectedOn: "2025-02-14" },
+    ],
+  },
+  parcels: [
+    {
+      number: 1,
+      sigpac: {
+        province: "30",
+        municipality: "030",
+        aggregate: 0,
+        zone: 0,
+        polygon: 12,
+        parcel: 45,
+        enclosure: 2,
+      },
+      area: 3.2,
+      sigpacUse: "FY",
+      landUse: "crop",
+      cropLabel: "Melocotonero",
+      varietyLabel: "Catherine",
+      irrigated: true,
+      irrigationSystemLabel: "Goteo",
+      protectedCultivation: false,
+    },
+  ],
+  cropDelimitations: [
+    {
+      code: "101",
+      sigpac: {
+        province: "30",
+        municipality: "030",
+        aggregate: 0,
+        zone: 0,
+        polygon: 12,
+        parcel: 45,
+        enclosure: 2,
+      },
+      area: 3.2,
+      from: "2026-01-01",
+      cropLabel: "Melocotonero",
+      varietyLabel: "Catherine",
+      irrigated: true,
+    },
+  ],
+  treatments: [
+    {
+      id: 501,
+      start: "2027-04-12",
+      end: "2027-04-12",
+      dgcs: [{ declaredDgc: "101", area: 3.2 }],
+      targets: { labels: ["Pulgón verde del melocotonero (MYZUPE)"] },
+      products: [
+        {
+          tradeName: "Insecticida Inventado 10 EC",
+          registrationNumber: "ES-00901",
+          dose: 0.5,
+          unitLabel: "l/ha",
+        },
+      ],
+      applicators: [{ ropo: "0000000000006S", equipment: { roma: "ROMA-000009", manual: false } }],
+      efficacyLabel: "Buena",
+      notes: "Umbral superado en el muestreo.",
+    },
+    {
+      id: 502,
+      start: "2027-05-03",
+      end: "2027-05-03",
+      dgcs: [{ dgc: "7001", area: 1.5 }],
+      targets: { labels: ["Mosca de la fruta (CERTCA)"] },
+      otherMeasure: { label: "Trampeo masivo", quantity: 50, unitLabel: "trampas/ha" },
+      applicators: [
+        { ropo: "0000000000006S", equipment: { unregisteredId: "Trampas", manual: true } },
+      ],
+      efficacyLabel: "Regular",
+    },
+  ],
+  treatedSeedUses: [
+    {
+      id: 503,
+      date: "2026-10-20",
+      cropLabel: "Haba",
+      quantity: 40,
+      products: [
+        {
+          tradeName: "Fungicida de Semilla Inventado",
+          registrationNumber: "ES-00902",
+          quantity: 0.2,
+          unitLabel: "l",
+        },
+      ],
+    },
+  ],
+  postHarvestTreatments: [
+    {
+      id: 504,
+      date: "2027-07-02",
+      productLabel: "Melocotón",
+      quantity: 2000,
+      targets: { labels: ["Podredumbre parda (MONIFG)"] },
+      products: [
+        {
+          tradeName: "Conservante Inventado",
+          registrationNumber: "ES-00903",
+          quantity: 1,
+          unitLabel: "l",
+        },
+      ],
+      applicators: [{ ropo: "0000000000006S", equipment: { unregisteredId: "Ducha de cámara" } }],
+      efficacyLabel: "Buena",
+    },
+  ],
+  premisesTreatments: [
+    {
+      id: 505,
+      buildings: [{ building: 2001, volume: 300, unitLabel: "m³" }],
+      date: "2027-06-15",
+      targets: { labels: ["Gorgojo del grano (SITOGR)"] },
+      products: [
+        {
+          tradeName: "Insecticida de Almacén Inventado",
+          registrationNumber: "ES-00904",
+          dose: 0.1,
+          unitLabel: "l/100 m³",
+        },
+      ],
+      applicators: [{ ropo: "0000000000006S", equipment: { unregisteredId: "Nebulizador" } }],
+      efficacyLabel: "Buena",
+    },
+  ],
+  fertilisations: [
+    {
+      id: 506,
+      start: "2027-03-01",
+      end: "2027-03-01",
+      material: {
+        typeLabel: "Abono inorgánico NPK",
+        macronutrients: [
+          { label: "N total", percent: 15 },
+          { label: "P₂O₅ soluble en agua", percent: 15 },
+        ],
+      },
+      application: {
+        productName: "NPK 15-15-15",
+        sewageSludge: false,
+        typeLabel: "Abonado de cobertera",
+        methodLabel: "Fertirrigación localizada",
+        dose: 200,
+        unitLabel: "kg/ha",
+      },
+      fertigation: {
+        irrigationSystemLabel: "Goteo",
+        quantity: 25,
+        unitLabel: "m³/ha",
+        nitrogenDose: 1.5,
+        nitrogenUnitLabel: "mg/l",
+        phosphorusDose: 0.4,
+        phosphorusUnitLabel: "mg/l",
+      },
+      dgcs: [{ declaredDgc: "101", area: 3.2 }],
+    },
+  ],
+  fertilisationPlans: [
+    {
+      id: 507,
+      nitrogenNeed: 120,
+      phosphorusNeed: 40,
+      potassiumNeed: 150,
+      yieldTarget: 30000,
+      previousCropLabel: "Melocotonero",
+      toolUsed: false,
+      generatedOn: "2027-01-15",
+      dgcs: [{ declaredDgc: "101" }],
+    },
+  ],
+  irrigations: [
+    {
+      id: 508,
+      start: "2027-06-01",
+      end: "2027-06-01",
+      systemLabel: "Goteo",
+      quantity: 30,
+      unitLabel: "m³/ha",
+      dgcs: [{ declaredDgc: "101" }],
+    },
+  ],
+} as const;
+
 /** A deep, mutable copy of a fixture, to change in a test. */
 export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;

@@ -8,6 +8,14 @@
  * them. Identifiers that can be longer than a JavaScript number holds
  * exactly, such as a crop delimitation's code, are decimal digits in text.
  *
+ * A field the CUE document needs and RD 1311/2012, Annex III, Part I doesn't
+ * is optional here, and says "CUE 3.11.4 requires it": validating for the
+ * `cue-3.11.4` target requires it. A code the printed logbook shows has a
+ * twin, `<field>Label`, for its words, so a record without FEGA's catalogue
+ * numbers can still be printed: validating for the `annex-iii` target takes
+ * either (ADR 0012). The printout prefers the label of the catalogue snapshot
+ * it is given, then the record's own words.
+ *
  * Each field's documentation names the official field it corresponds to in
  * the CUE document and, for codes, the catalogue it comes from, as Anexo VI's
  * descriptor names it.
@@ -16,10 +24,19 @@
 declare const validated: unique symbol;
 
 /**
- * A logbook that {@link validateLogbook} accepted. Only validation produces
- * one, so a renderer never sees unchecked data.
+ * A logbook that {@link validateLogbook} accepted for the CUE target,
+ * `cue-3.11.4`, the default. Only validation produces one, so a renderer
+ * never sees unchecked data. Every renderer takes it.
  */
-export type ValidLogbook = Logbook & { readonly [validated]: true };
+export type ValidLogbook = Logbook & { readonly [validated]: "cue-3.11.4" };
+
+/**
+ * A logbook that {@link validateLogbook} accepted for the `annex-iii` target:
+ * it holds what RD 1311/2012, Annex III, Part I requires, possibly without
+ * FEGA's catalogue numbers. It can be printed and exported as CSV, not
+ * rendered as a CUE document.
+ */
+export type PrintableLogbook = Logbook & { readonly [validated]: "annex-iii" };
 
 /** A holding's logbook: the holding, and what was done on its land. */
 export interface Logbook {
@@ -70,29 +87,29 @@ export interface Logbook {
 
 /** The holding the logbook belongs to. */
 export interface Holding {
-  /** The holding's code in its region's register (`CodigoRea`): `ES` and 12 digits. */
-  readonly reaCode: string;
+  /** The holding's code in its region's register (`CodigoRea`): `ES` and 12 digits. Annex III, Part I, A.1.a asks for it "en su caso"; CUE 3.11.4 requires it. */
+  readonly reaCode?: string;
   /** The holding's SIEX code (`CodigoSIEX`): `ES` and 12 digits. */
   readonly siexCode?: string;
   /** The holder's NIF (`IdTitular`). */
   readonly holderNif: string;
-  /** The NIF of the managing unit (`UnidadGestora`); the holder's own NIF when the holder keeps the logbook. */
-  readonly managingUnitNif: string;
-  /** The paying agency where the holding is registered (`CAExplotacion`), two characters. Catalogue `payingAgency`. */
-  readonly payingAgency: string;
+  /** The NIF of the managing unit (`UnidadGestora`); the holder's own NIF when the holder keeps the logbook. CUE 3.11.4 requires it. */
+  readonly managingUnitNif?: string;
+  /** The paying agency where the holding is registered (`CAExplotacion`), two characters. Catalogue `payingAgency`. CUE 3.11.4 requires it. */
+  readonly payingAgency?: string;
   /** The administration's identifier of the logbook (`IdCuaderno`), up to 8 digits. */
   readonly notebookId?: number;
-  /** The holding's name: RD 1311/2012, Annex III, Part I, A.1.a. Up to 150 characters. Not part of the CUE document. */
+  /** The holding's name: RD 1311/2012, Annex III, Part I, A.1.a. Up to 150 characters. Not part of the CUE document; the `annex-iii` target requires it. */
   readonly name?: string;
-  /** The holding's address: Annex III, Part I, A.1.a. Up to 250 characters. Not part of the CUE document. */
+  /** The holding's address: Annex III, Part I, A.1.a. Up to 250 characters. Not part of the CUE document; the `annex-iii` target requires it. */
   readonly address?: string;
-  /** The holder's name and surnames: Annex III, Part I, A.1.b. Up to 150 characters. Not part of the CUE document. */
+  /** The holder's name and surnames: Annex III, Part I, A.1.b. Up to 150 characters. Not part of the CUE document; the `annex-iii` target requires it. */
   readonly holderName?: string;
   /** Own staff with a professional user's card, or who are advisers: Annex III, Part I, A.1.c. */
   readonly staff?: readonly StaffMember[];
   /** The recognised advisory group or entity the holding belongs to: A.1.d. */
   readonly advisoryEntity?: AdvisoryEntity;
-  /** Whether the holding lies in the protected areas of RD 1311/2012, art. 35: A.1.e. */
+  /** Whether the holding lies in the protected areas of RD 1311/2012, art. 35: A.1.e. The `annex-iii` target requires it. */
   readonly protectedArea?: "none" | "partial" | "whole";
   /** Water bodies used to abstract drinking water, art. 33.a: A.1.f. */
   readonly waterBodies?: readonly WaterSource[];
@@ -157,12 +174,18 @@ export interface Parcel {
   readonly landUse: "crop" | "pasture" | "forestry";
   /** The crop, and for woody crops its variety: A.2.d. Catalogue `crop`. */
   readonly crop?: number;
+  /** The crop in words, up to 150 characters. */
+  readonly cropLabel?: string;
   /** Catalogue `variety`. */
   readonly variety?: number;
+  /** The variety in words, up to 150 characters. */
+  readonly varietyLabel?: string;
   /** Irrigated or dryland: A.2.e. */
   readonly irrigated: boolean;
   /** For irrigated parcels. Catalogue `irrigationSystem`. */
   readonly irrigationSystem?: number;
+  /** The irrigation system in words, up to 150 characters. */
+  readonly irrigationSystemLabel?: string;
   /** Protected cultivation, such as under a greenhouse, rather than in the open air: A.2.e. */
   readonly protectedCultivation: boolean;
   /** The kind of protection, up to 100 characters. */
@@ -273,14 +296,18 @@ export interface CropDelimitation {
   readonly from: string;
   /** `FechaFin`. */
   readonly to?: string;
-  /** `Cultivo`. Catalogue `crop`. */
-  readonly crop: number;
-  /** `Variedad`. Catalogue `variety`. */
-  readonly variety: number;
+  /** `Cultivo`. Catalogue `crop`. CUE 3.11.4 requires it; Annex III, Part I, B.e takes it or `cropLabel`. */
+  readonly crop?: number;
+  /** The crop's species in words, up to 150 characters. */
+  readonly cropLabel?: string;
+  /** `Variedad`. Catalogue `variety`. CUE 3.11.4 requires it; Annex III, Part I, B.e takes it or `varietyLabel`. */
+  readonly variety?: number;
+  /** The variety in words, up to 150 characters. */
+  readonly varietyLabel?: string;
   /** Irrigated (`SistemaExplotacion` `R`) or dryland (`S`). */
   readonly irrigated: boolean;
-  /** `SistCultivo`. Catalogue `croppingSystem`. */
-  readonly croppingSystem: number;
+  /** `SistCultivo`. Catalogue `croppingSystem`. CUE 3.11.4 requires it. */
+  readonly croppingSystem?: number;
 }
 
 /** A crop delimitation an activity applies to: one the register knows, or one the holding declared. */
@@ -350,11 +377,11 @@ export interface FertiliserEquipment extends Equipment {
 
 /** A plant-protection product applied in a treatment (`ProductosFito`). */
 export interface TreatmentProduct {
-  /** `TipoProducto`. Catalogue `productType`. */
-  readonly type: number;
+  /** `TipoProducto`. Catalogue `productType`. CUE 3.11.4 requires it. */
+  readonly type?: number;
   /** The trade name as applied: RD 1311/2012, Annex III, Part I, B, g. Up to 250 characters. Not part of the CUE document. */
   readonly tradeName: string;
-  /** Registration number in the official register (`NumRegistro`), up to 10 characters. */
+  /** Registration number in the official register (`NumRegistro`), up to 10 characters. The `annex-iii` target requires it or `activeSubstance`. */
   readonly registrationNumber?: string;
   /** Active substance, for an exceptional authorisation (`MateriaActiva`), up to 99999. Catalogue `exceptionalAuthorisation`. */
   readonly activeSubstance?: number;
@@ -362,25 +389,35 @@ export interface TreatmentProduct {
   readonly dose?: number;
   /** Quantity (`Cantidad`), two decimals. Give a dose or a quantity, not both. */
   readonly quantity?: number;
-  /** `Unidad`. Catalogue `unit`. */
-  readonly unit: number;
+  /** `Unidad`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, B.i takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, such as `l/ha`, up to 150 characters. */
+  readonly unitLabel?: string;
 }
 
 /** A non-chemical means of plant protection (`OtrasActuacionesFito`). */
 export interface OtherProtectionMeasure {
-  /** `TipoMedida`. Catalogue `protectionMeasure`. */
-  readonly type: number;
+  /** `TipoMedida`. Catalogue `protectionMeasure`. CUE 3.11.4 requires it; the `annex-iii` target takes it or `label`. */
+  readonly type?: number;
+  /** The measure in words, up to 150 characters. */
+  readonly label?: string;
   /** `Cantidad`, two decimals. */
   readonly quantity?: number;
   /** `Unidad`. Catalogue `unit`. */
   readonly unit?: number;
+  /** The unit in words, up to 150 characters. */
+  readonly unitLabel?: string;
   /** MDF registration of the means (`NumRegistroMDF`), up to 10 characters. */
   readonly mdfRegistration?: string;
   /** `BuenasPracticas`. Catalogue `protectionGoodPractice`. */
   readonly goodPractice?: number;
 }
 
-/** The pests and problems a treatment targets (`ProblematicaFito`). At least one code in all. */
+/**
+ * The pests and problems a treatment targets (`ProblematicaFito`). CUE 3.11.4
+ * requires at least one code in all; Annex III, Part I, B.c takes codes or
+ * words.
+ */
 export interface TreatmentTargets {
   /** `Enfermedades.TipoEnfermedad`. Catalogue `disease`. */
   readonly diseases?: readonly number[];
@@ -390,6 +427,12 @@ export interface TreatmentTargets {
   readonly weeds?: readonly number[];
   /** `ReguladoresOtros.TipoRegulador`. Catalogue `growthRegulator`. */
   readonly regulators?: readonly number[];
+  /**
+   * The problems in words, such as a pest's common and scientific names or
+   * its EPPO code, up to 150 characters each. Printed as given; not part of
+   * the CUE document.
+   */
+  readonly labels?: readonly string[];
 }
 
 /** Who applied a treatment, and with what (`IdentificadorAplicador`). */
@@ -434,8 +477,8 @@ export interface Treatment {
   /** `DGCs`, at least one. */
   readonly dgcs: readonly TreatmentDgc[];
   readonly targets: TreatmentTargets;
-  /** Why the treatment was applied (`Justificaciones.JustAct`), at least one. Catalogue `justification`. */
-  readonly justifications: readonly number[];
+  /** Why the treatment was applied (`Justificaciones.JustAct`), at least one. Catalogue `justification`. CUE 3.11.4 requires it. */
+  readonly justifications?: readonly number[];
   /** A non-chemical means. A treatment has at least this or one product. */
   readonly otherMeasure?: OtherProtectionMeasure;
   /** Products applied. */
@@ -443,24 +486,30 @@ export interface Treatment {
   /** At least one. */
   readonly applicators: readonly TreatmentApplicator[];
   readonly adviser?: TreatmentAdviser;
-  /** `Eficacia`. Catalogue `efficacy`. */
-  readonly efficacy: number;
+  /** `Eficacia`. Catalogue `efficacy`. CUE 3.11.4 requires it; Annex III, Part I, B.j takes it or `efficacyLabel`. */
+  readonly efficacy?: number;
+  /** The assessment of efficacy in words, up to 150 characters. */
+  readonly efficacyLabel?: string;
   /** `Observaciones`, up to 150 characters. */
   readonly notes?: string;
 }
 
 /** A nutrient's share of a fertiliser material. */
 export interface NutrientShare {
-  /** The nutrient or metal. Catalogue `macronutrient`, `micronutrient` or `heavyMetal`. */
-  readonly type: number;
+  /** The nutrient or metal. Catalogue `macronutrient`, `micronutrient` or `heavyMetal`. CUE 3.11.4 requires it; the `annex-iii` target takes it or `label`. */
+  readonly type?: number;
+  /** The nutrient or metal in words, such as `N total`, up to 150 characters. */
+  readonly label?: string;
   /** `Porcentaje`, three decimals. */
   readonly percent?: number;
 }
 
 /** The fertiliser material applied (`MaterialFertilizante`). */
 export interface FertiliserMaterial {
-  /** `Material`. Catalogue `fertiliserMaterial`. */
-  readonly type: number;
+  /** `Material`. Catalogue `fertiliserMaterial`. CUE 3.11.4 requires it; Annex III, Part I, C.d takes it or `typeLabel`. */
+  readonly type?: number;
+  /** The kind of material in words, up to 150 characters. */
+  readonly typeLabel?: string;
   /** `DetalleMaterial`. Catalogue `fertiliserMaterialDetail`. */
   readonly detail?: number;
   /** `EmpresaSuministradora`, up to 150 characters. */
@@ -488,40 +537,54 @@ export interface FertiliserApplication {
   readonly productName?: string;
   /** A sewage-sludge application document was used (`AplicacionLodos`). */
   readonly sewageSludge: boolean;
-  /** `TipoFertilizacion`. Catalogue `fertilisationType`. */
-  readonly type: number;
-  /** `MetodoFertilizacion`. Catalogue `fertiliserApplicationMethod`. */
-  readonly method: number;
+  /** `TipoFertilizacion`. Catalogue `fertilisationType`. CUE 3.11.4 requires it; Annex III, Part I, C.c takes it or `typeLabel`. */
+  readonly type?: number;
+  /** The kind of treatment in words, such as `Abonado de fondo`, up to 150 characters. */
+  readonly typeLabel?: string;
+  /** `MetodoFertilizacion`. Catalogue `fertiliserApplicationMethod`. CUE 3.11.4 requires it; Annex III, Part I, C.f takes it or `methodLabel`. */
+  readonly method?: number;
+  /** The way it was applied in words, up to 150 characters. */
+  readonly methodLabel?: string;
   /** `Dosis`, two decimals. */
   readonly dose: number;
-  /** `Unidad`. Catalogue `unit`. */
-  readonly unit: number;
+  /** `Unidad`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.j takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, such as `kg/ha`, up to 150 characters. */
+  readonly unitLabel?: string;
   /** REGFER code of the company that applied it (`EmpresaServicios`), up to 50 characters. */
   readonly serviceCompany?: string;
 }
 
 /** Fertiliser applied through the irrigation water (`Fertirrigacion`). */
 export interface Fertigation {
-  /** `SistemaRiego`. Catalogue `irrigationSystem`. */
-  readonly irrigationSystem: number;
+  /** `SistemaRiego`. Catalogue `irrigationSystem`. CUE 3.11.4 requires it; Annex III, Part I, C.f takes it or `irrigationSystemLabel`. */
+  readonly irrigationSystem?: number;
+  /** The irrigation system in words, such as `Goteo`, up to 150 characters. */
+  readonly irrigationSystemLabel?: string;
   /** Water applied (`Cantidad`), two decimals. Give a quantity or a dose. */
   readonly quantity?: number;
   /** Irrigation dose (`Dosis`), two decimals. Give a quantity or a dose. */
   readonly dose?: number;
-  /** `Unidad` of the quantity or dose. Catalogue `unit`. */
-  readonly unit: number;
+  /** `Unidad` of the quantity or dose. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, such as `m³/ha`, up to 150 characters. */
+  readonly unitLabel?: string;
   /** `OrigenAgua.IdOrigenAgua`. Catalogue `waterOrigin`. */
   readonly waterOrigins?: readonly number[];
   /** `NumContador`, up to 14 characters. */
   readonly meter?: string;
   /** Nitric nitrogen applied (`DosisN`), two decimals. */
   readonly nitrogenDose: number;
-  /** `UnidadDosisN`. Catalogue `unit`. */
-  readonly nitrogenUnit: number;
+  /** `UnidadDosisN`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `nitrogenUnitLabel`. */
+  readonly nitrogenUnit?: number;
+  /** The unit in words, up to 150 characters. */
+  readonly nitrogenUnitLabel?: string;
   /** Phosphorus applied (`DosisP`), two decimals. */
   readonly phosphorusDose: number;
-  /** `UnidadDosisP`. Catalogue `unit`. */
-  readonly phosphorusUnit: number;
+  /** `UnidadDosisP`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `phosphorusUnitLabel`. */
+  readonly phosphorusUnit?: number;
+  /** The unit in words, up to 150 characters. */
+  readonly phosphorusUnitLabel?: string;
   /** `TipoEnergia`. Catalogue `energyType`. */
   readonly energyType?: number;
 }
@@ -539,7 +602,9 @@ export interface Fertilisation {
   readonly sustainableInputManagement?: boolean;
   /** `BuenasPracticas.TipoBPF`. Catalogue `fertiliserGoodPractice`. */
   readonly goodPractices?: readonly number[];
+  /** The material applied: Annex III, Part I, C.d and e. The `annex-iii` target requires it. */
   readonly material?: FertiliserMaterial;
+  /** How it was applied: Annex III, Part I, C.c, f and j. The `annex-iii` target requires it. */
   readonly application?: FertiliserApplication;
   readonly equipment?: FertiliserEquipment;
   /** `BuenasPracticasRiego.TipoBPR`. Catalogue `irrigationGoodPractice`. */
@@ -562,8 +627,10 @@ export interface FertilisationPlan {
   readonly potassiumNeed: number;
   /** `ObjetivoProduccion`, kg/ha, two decimals. */
   readonly yieldTarget: number;
-  /** `CultivoPrecedente`. Catalogue `crop`. */
-  readonly previousCrop: number;
+  /** `CultivoPrecedente`. Catalogue `crop`. CUE 3.11.4 requires it. */
+  readonly previousCrop?: number;
+  /** The previous crop in words, up to 150 characters. */
+  readonly previousCropLabel?: string;
   /** Generated with a fertilisation tool (`Herramienta`). */
   readonly toolUsed: boolean;
   /** `FechaGeneracion`. */
@@ -581,12 +648,16 @@ export interface Irrigation {
   readonly start: string;
   /** `FechaFin`. */
   readonly end: string;
-  /** `SistemaRiego`. Catalogue `irrigationSystem`. */
-  readonly system: number;
+  /** `SistemaRiego`. Catalogue `irrigationSystem`. CUE 3.11.4 requires it. */
+  readonly system?: number;
+  /** The irrigation system in words, up to 150 characters. */
+  readonly systemLabel?: string;
   /** `Cantidad`, two decimals. */
   readonly quantity: number;
-  /** `UnidadMedida`. Catalogue `unit`. */
-  readonly unit: number;
+  /** `UnidadMedida`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, C.l takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, such as `m³/ha`, up to 150 characters. */
+  readonly unitLabel?: string;
   /** `OrigenAgua.IdOrigenAgua`. Catalogue `waterOrigin`. */
   readonly waterOrigins?: readonly number[];
   /** `TipoEnergia`. Catalogue `energyType`. */
@@ -757,8 +828,8 @@ export interface FieldOperation {
 
 /** A plant-protection product applied to seed (`UsoSemillaTratada.ProductosFito`). */
 export interface SeedTreatmentProduct {
-  /** `TipoProducto`. Catalogue `productType`. */
-  readonly type: number;
+  /** `TipoProducto`. Catalogue `productType`. CUE 3.11.4 requires it. */
+  readonly type?: number;
   /** The trade name, up to 250 characters. Seed bought already treated may have none (Anexo V 3.11). Not part of the CUE document. */
   readonly tradeName?: string;
   /** `NumRegistro`, up to 10 characters. */
@@ -767,8 +838,10 @@ export interface SeedTreatmentProduct {
   readonly activeSubstance?: number;
   /** The volume or weight applied (`Cantidad`), two decimals. */
   readonly quantity: number;
-  /** `Unidad`. Catalogue `unit`. */
-  readonly unit: number;
+  /** `Unidad`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, B.i takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, up to 150 characters. */
+  readonly unitLabel?: string;
 }
 
 /**
@@ -780,12 +853,16 @@ export interface TreatedSeedUse {
   /** `IdAjenaSemillaTrat`, up to 10 digits. */
   readonly id: number;
   readonly deleted?: boolean;
-  /** `Tratamiento`. Catalogue `seedTreatment`. */
-  readonly treatment: number;
+  /** `Tratamiento`. Catalogue `seedTreatment`. CUE 3.11.4 requires it. */
+  readonly treatment?: number;
+  /** The kind of seed treatment in words, up to 150 characters. */
+  readonly treatmentLabel?: string;
   /** The date the seed was bought or treated (`Fecha`). */
   readonly date: string;
-  /** The crop of the seed (`Producto`). Catalogue `crop`. */
-  readonly crop: number;
+  /** The crop of the seed (`Producto`). Catalogue `crop`. CUE 3.11.4 requires it; Annex III, Part I, B.e takes it or `cropLabel`. */
+  readonly crop?: number;
+  /** The crop in words, up to 150 characters. */
+  readonly cropLabel?: string;
   /** The lot of the seed bought (`NumeroLote`), up to 10 characters. */
   readonly lot?: string;
   /** Kilograms of seed bought or treated (`Cantidad`), two decimals. */
@@ -794,6 +871,8 @@ export interface TreatedSeedUse {
   readonly products?: readonly SeedTreatmentProduct[];
   /** `Eficacia`. Catalogue `efficacy`. The CUE 3.11.4 schema requires it. */
   readonly efficacy?: number;
+  /** The assessment of efficacy in words, up to 150 characters. */
+  readonly efficacyLabel?: string;
   /** `Observaciones`, up to 150 characters. */
   readonly notes?: string;
 }
@@ -819,22 +898,27 @@ export interface Applicator {
 
 /** A plant-protection product applied to a harvested product (`TratamientosPostCosecha.ProductosFito`). */
 export interface PostHarvestProduct {
-  /** `TipoProducto`. Catalogue `productType`. */
-  readonly type: number;
+  /** `TipoProducto`. Catalogue `productType`. CUE 3.11.4 requires it. */
+  readonly type?: number;
   /** The trade name as applied: RD 1311/2012, Annex III, Part I, B, g. Up to 250 characters. Not part of the CUE document. */
   readonly tradeName: string;
-  /** `NumRegistro`, up to 10 characters. */
+  /** `NumRegistro`, up to 10 characters. The `annex-iii` target requires it or `activeSubstance`. */
   readonly registrationNumber?: string;
   /** `MateriaActiva`, for an exceptional authorisation, up to 99999. Catalogue `exceptionalAuthorisation`. */
   readonly activeSubstance?: number;
   /** The volume or weight applied (`Cantidad`), two decimals. */
   readonly quantity: number;
-  /** `Unidad`. Catalogue `unit`. */
-  readonly unit: number;
+  /** `Unidad`. Catalogue `unit`. CUE 3.11.4 requires it; Annex III, Part I, B.i takes it or `unitLabel`. */
+  readonly unit?: number;
+  /** The unit in words, up to 150 characters. */
+  readonly unitLabel?: string;
 }
 
-/** The problems a post-harvest treatment targets. At least one code in all. */
-export type PostHarvestTargets = Pick<TreatmentTargets, "diseases" | "pests" | "regulators">;
+/** The problems a post-harvest treatment targets, as {@link TreatmentTargets}. */
+export type PostHarvestTargets = Pick<
+  TreatmentTargets,
+  "diseases" | "pests" | "regulators" | "labels"
+>;
 
 /** A treatment of a harvested plant product (`TratamientosPostCosecha`). */
 export interface PostHarvestTreatment {
@@ -843,20 +927,24 @@ export interface PostHarvestTreatment {
   readonly deleted?: boolean;
   /** `FechaActuacion`. */
   readonly date: string;
-  /** The product treated (`ProductoVegetal`). Catalogue `plantProduct`. */
-  readonly product: number;
+  /** The product treated (`ProductoVegetal`). Catalogue `plantProduct`. CUE 3.11.4 requires it; Annex III, Part I, B.e takes it or `productLabel`. */
+  readonly product?: number;
+  /** The product treated in words, up to 150 characters. */
+  readonly productLabel?: string;
   /** Kilograms of the product treated (`Cantidad`), two decimals. */
   readonly quantity: number;
   readonly targets: PostHarvestTargets;
-  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. */
-  readonly justifications: readonly number[];
+  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. CUE 3.11.4 requires it. */
+  readonly justifications?: readonly number[];
   /** At least one. */
   readonly products: readonly PostHarvestProduct[];
   /** At least one. */
   readonly applicators: readonly Applicator[];
   readonly adviser?: TreatmentAdviser;
-  /** `Eficacia`. Catalogue `efficacy`. */
-  readonly efficacy: number;
+  /** `Eficacia`. Catalogue `efficacy`. CUE 3.11.4 requires it; Annex III, Part I, B.j takes it or `efficacyLabel`. */
+  readonly efficacy?: number;
+  /** The assessment of efficacy in words, up to 150 characters. */
+  readonly efficacyLabel?: string;
   /** `Observaciones`, up to 150 characters. */
   readonly notes?: string;
 }
@@ -873,10 +961,12 @@ export interface TreatedBuilding {
   readonly volume?: number;
   /** `Unidad` of the volume: cubic or square metres. Catalogue `unit`. */
   readonly unit?: number;
+  /** The unit in words, such as `m³`, up to 150 characters. */
+  readonly unitLabel?: string;
 }
 
-/** The problems a treatment of buildings targets. At least one code in all. */
-export type PremisesTargets = Pick<TreatmentTargets, "diseases" | "pests">;
+/** The problems a treatment of buildings targets, as {@link TreatmentTargets}. */
+export type PremisesTargets = Pick<TreatmentTargets, "diseases" | "pests" | "labels">;
 
 /** A treatment of buildings and installations (`TratamientosEdifInstalaciones`). */
 export interface PremisesTreatment {
@@ -888,15 +978,17 @@ export interface PremisesTreatment {
   /** `FechaActuacion`. */
   readonly date: string;
   readonly targets: PremisesTargets;
-  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. */
-  readonly justifications: readonly number[];
+  /** `Justificaciones.JustAct`, at least one. Catalogue `justification`. CUE 3.11.4 requires it. */
+  readonly justifications?: readonly number[];
   /** At least one, each with a dose or a quantity. */
   readonly products: readonly TreatmentProduct[];
   /** At least one. */
   readonly applicators: readonly Applicator[];
   readonly adviser?: TreatmentAdviser;
-  /** `Eficacia`. Catalogue `efficacy`. */
-  readonly efficacy: number;
+  /** `Eficacia`. Catalogue `efficacy`. CUE 3.11.4 requires it; Annex III, Part I, B.j takes it or `efficacyLabel`. */
+  readonly efficacy?: number;
+  /** The assessment of efficacy in words, up to 150 characters. */
+  readonly efficacyLabel?: string;
   /** `Observaciones`, up to 150 characters. */
   readonly notes?: string;
 }

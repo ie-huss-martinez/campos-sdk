@@ -37,6 +37,7 @@ import {
   dgcReference,
   dgcReferenceFields,
   dgcWithArea,
+  dgcWithTreatedArea,
   fieldsOf,
   listOf,
   MAX_ID,
@@ -67,6 +68,7 @@ import {
 import {
   bool,
   build,
+  coded,
   codeListOf,
   countGiven,
   date,
@@ -78,6 +80,7 @@ import {
   optional,
   type Path,
   required,
+  requiredFor,
   textOf,
   time,
 } from "./read.ts";
@@ -185,21 +188,27 @@ function holding(
   if (f === undefined) {
     return undefined;
   }
-  const payingAgency = required(f, "payingAgency", textOf(2, /^[0-9A-Z]{2}$/));
+  const payingAgency = requiredFor(f, "payingAgency", textOf(2, /^[0-9A-Z]{2}$/), "cue-3.11.4");
   checkCode(ctx, catalogues, "payingAgency", payingAgency, [...path, "payingAgency"], undefined);
   return build<Holding>({
-    reaCode: required(f, "reaCode", textOf(14, HOLDING_CODE)),
+    reaCode: requiredFor(f, "reaCode", textOf(14, HOLDING_CODE), "cue-3.11.4"),
     siexCode: optional(f, "siexCode", textOf(14, HOLDING_CODE)),
     holderNif: required(f, "holderNif", nif),
-    managingUnitNif: required(f, "managingUnitNif", nif),
+    managingUnitNif: requiredFor(f, "managingUnitNif", nif, "cue-3.11.4"),
     payingAgency,
     notebookId: optional(f, "notebookId", intOf(99_999_999)),
-    name: optional(f, "name", textOf(150)),
-    address: optional(f, "address", textOf(250)),
-    holderName: optional(f, "holderName", textOf(150)),
+    // RD 1311/2012, Annex III, Part I, A.1.a, b and e.
+    name: requiredFor(f, "name", textOf(150), "annex-iii"),
+    address: requiredFor(f, "address", textOf(250), "annex-iii"),
+    holderName: requiredFor(f, "holderName", textOf(150), "annex-iii"),
     staff: optional(f, "staff", listOf(staffMember, 0, MAX_ITEMS)),
     advisoryEntity: optional(f, "advisoryEntity", advisoryEntity),
-    protectedArea: optional(f, "protectedArea", oneOf(["none", "partial", "whole"])),
+    protectedArea: requiredFor(
+      f,
+      "protectedArea",
+      oneOf(["none", "partial", "whole"]),
+      "annex-iii",
+    ),
     waterBodies: optional(f, "waterBodies", listOf(waterSource, 0, MAX_ITEMS)),
     abstractionPoints: optional(f, "abstractionPoints", listOf(waterSource, 0, MAX_ITEMS)),
     ownEquipment: optional(f, "ownEquipment", listOf(ownEquipment, 0, MAX_ITEMS)),
@@ -248,7 +257,9 @@ function cropDelimitation(
     "from",
     "to",
     "crop",
+    "cropLabel",
     "variety",
+    "varietyLabel",
     "irrigated",
     "croppingSystem",
   ]);
@@ -262,11 +273,12 @@ function cropDelimitation(
   const areaTo = optional(f, "areaTo", date);
   dateOrder(ctx, areaFrom, areaTo, [...path, "areaTo"]);
   const check = checker(ctx, catalogues, from);
-  const crop = required(f, "crop", intOf(9999));
-  check("crop", crop, [...path, "crop"]);
-  const variety = required(f, "variety", intOf(9999));
-  check("variety", variety, [...path, "variety"]);
-  const croppingSystem = required(f, "croppingSystem", intOf(99));
+  // Annex III, Part I, B.e: the crop's species and variety.
+  const crop = coded(f, "crop", intOf(9999), "both");
+  check("crop", crop.code, [...path, "crop"]);
+  const variety = coded(f, "variety", intOf(9999), "both");
+  check("variety", variety.code, [...path, "variety"]);
+  const croppingSystem = requiredFor(f, "croppingSystem", intOf(99), "cue-3.11.4");
   check("croppingSystem", croppingSystem, [...path, "croppingSystem"]);
   return build<CropDelimitation>({
     code: required(f, "code", digitsOf(16)),
@@ -279,8 +291,10 @@ function cropDelimitation(
     areaTo,
     from,
     to,
-    crop,
-    variety,
+    crop: crop.code,
+    cropLabel: crop.label,
+    variety: variety.code,
+    varietyLabel: variety.label,
     irrigated: required(f, "irrigated", bool),
     croppingSystem,
   });
@@ -313,7 +327,8 @@ const treatmentDgc =
     );
     return build<TreatmentDgc>({
       ...dgcReferenceFields(f),
-      area: optional(f, "area", decimalOf(6, 2)),
+      // Annex III, Part I, B.f: the area treated, in hectares.
+      area: requiredFor(f, "area", decimalOf(6, 2), "annex-iii"),
       phenologicalStage,
       nurseryProducts,
       covers,
@@ -392,24 +407,28 @@ const otherMeasure =
   (ctx: Context, value: unknown, path: Path): OtherProtectionMeasure | undefined => {
     const f = fieldsOf(ctx, value, path, [
       "type",
+      "label",
       "quantity",
       "unit",
+      "unitLabel",
       "mdfRegistration",
       "goodPractice",
     ]);
     if (f === undefined) {
       return undefined;
     }
-    const type = required(f, "type", intOf(99));
-    check("protectionMeasure", type, [...path, "type"]);
-    const unit = optional(f, "unit", intOf(99));
-    check("unit", unit, [...path, "unit"]);
+    const type = coded(f, "type", intOf(99), "both", "label");
+    check("protectionMeasure", type.code, [...path, "type"]);
+    const unit = coded(f, "unit", intOf(99), "none");
+    check("unit", unit.code, [...path, "unit"]);
     const goodPractice = optional(f, "goodPractice", intOf(99));
     check("protectionGoodPractice", goodPractice, [...path, "goodPractice"]);
     return build<OtherProtectionMeasure>({
-      type,
+      type: type.code,
+      label: type.label,
       quantity: optional(f, "quantity", decimalOf(6, 2)),
-      unit,
+      unit: unit.code,
+      unitLabel: unit.label,
       mdfRegistration: optional(f, "mdfRegistration", textOf(10)),
       goodPractice,
     });
@@ -450,6 +469,7 @@ function treatment(
     "applicators",
     "adviser",
     "efficacy",
+    "efficacyLabel",
     "notes",
   ]);
   if (f === undefined) {
@@ -459,13 +479,15 @@ function treatment(
   return ctx.withRecord(id, () => {
     const { start, end } = activityDates(f);
     const check = checker(ctx, catalogues, start);
-    const justifications = required(
+    const justifications = requiredFor(
       f,
       "justifications",
       codeListOf(9, MAX_ITEMS, (code, codePath) => check("justification", code, codePath), 1),
+      "cue-3.11.4",
     );
-    const efficacy = required(f, "efficacy", intOf(9));
-    check("efficacy", efficacy, [...path, "efficacy"]);
+    // Annex III, Part I, B.j.
+    const efficacy = coded(f, "efficacy", intOf(9), "both");
+    check("efficacy", efficacy.code, [...path, "efficacy"]);
     const products = optional(f, "products", listOf(product(check), 0, MAX_ITEMS));
     const measure = optional(f, "otherMeasure", otherMeasure(check));
     // A products list that failed validation has been reported already.
@@ -494,7 +516,8 @@ function treatment(
       products,
       applicators: required(f, "applicators", listOf(applicator(check), 1, MAX_ITEMS)),
       adviser: optional(f, "adviser", adviser),
-      efficacy,
+      efficacy: efficacy.code,
+      efficacyLabel: efficacy.label,
       notes: optional(f, "notes", textOf(150)),
     });
   });
@@ -505,13 +528,17 @@ const nutrientShares =
   (ctx: Context, value: unknown, path: Path): readonly NutrientShare[] | undefined =>
     listOf(
       (c: Context, item: unknown, itemPath: Path): NutrientShare | undefined => {
-        const f = fieldsOf(c, item, itemPath, ["type", "percent"]);
+        const f = fieldsOf(c, item, itemPath, ["type", "label", "percent"]);
         if (f === undefined) {
           return undefined;
         }
-        const type = required(f, "type", intOf(99));
-        check(catalogue, type, [...itemPath, "type"]);
-        return build<NutrientShare>({ type, percent: optional(f, "percent", decimalOf(3, 3)) });
+        const type = coded(f, "type", intOf(99), "both", "label");
+        check(catalogue, type.code, [...itemPath, "type"]);
+        return build<NutrientShare>({
+          type: type.code,
+          label: type.label,
+          percent: optional(f, "percent", decimalOf(3, 3)),
+        });
       },
       0,
       MAX_ITEMS,
@@ -522,6 +549,7 @@ const material =
   (ctx: Context, value: unknown, path: Path): FertiliserMaterial | undefined => {
     const f = fieldsOf(ctx, value, path, [
       "type",
+      "typeLabel",
       "detail",
       "supplierName",
       "supplierNif",
@@ -540,8 +568,9 @@ const material =
     if (countGiven(f, ["supplierNif", "rega", "nima"]) > 1) {
       ctx.report("CONFLICT", path, "Give at most one of supplierNif, rega and nima.");
     }
-    const type = required(f, "type", intOf(99));
-    check("fertiliserMaterial", type, [...path, "type"]);
+    // Annex III, Part I, C.d.
+    const type = coded(f, "type", intOf(99), "both");
+    check("fertiliserMaterial", type.code, [...path, "type"]);
     const detail = optional(f, "detail", intOf(99_999));
     check("fertiliserMaterialDetail", detail, [...path, "detail"]);
     const manureTreatment = optional(f, "manureTreatment", intOf(99));
@@ -549,7 +578,8 @@ const material =
     const densityUnit = optional(f, "densityUnit", intOf(99));
     check("unit", densityUnit, [...path, "densityUnit"]);
     return build<FertiliserMaterial>({
-      type,
+      type: type.code,
+      typeLabel: type.label,
       detail,
       supplierName: optional(f, "supplierName", textOf(150)),
       supplierNif: optional(f, "supplierNif", nif),
@@ -571,27 +601,34 @@ const application =
       "productName",
       "sewageSludge",
       "type",
+      "typeLabel",
       "method",
+      "methodLabel",
       "dose",
       "unit",
+      "unitLabel",
       "serviceCompany",
     ]);
     if (f === undefined) {
       return undefined;
     }
-    const type = required(f, "type", intOf(9));
-    check("fertilisationType", type, [...path, "type"]);
-    const method = required(f, "method", intOf(99));
-    check("fertiliserApplicationMethod", method, [...path, "method"]);
-    const unit = required(f, "unit", intOf(99));
-    check("unit", unit, [...path, "unit"]);
+    // Annex III, Part I, C.c, f and j.
+    const type = coded(f, "type", intOf(9), "both");
+    check("fertilisationType", type.code, [...path, "type"]);
+    const method = coded(f, "method", intOf(99), "both");
+    check("fertiliserApplicationMethod", method.code, [...path, "method"]);
+    const unit = coded(f, "unit", intOf(99), "both");
+    check("unit", unit.code, [...path, "unit"]);
     return build<FertiliserApplication>({
       productName: optional(f, "productName", textOf(250)),
       sewageSludge: required(f, "sewageSludge", bool),
-      type,
-      method,
+      type: type.code,
+      typeLabel: type.label,
+      method: method.code,
+      methodLabel: method.label,
       dose: required(f, "dose", decimalOf(8, 2)),
-      unit,
+      unit: unit.code,
+      unitLabel: unit.label,
       serviceCompany: optional(f, "serviceCompany", textOf(50)),
     });
   };
@@ -601,15 +638,19 @@ const fertigation =
   (ctx: Context, value: unknown, path: Path): Fertigation | undefined => {
     const f = fieldsOf(ctx, value, path, [
       "irrigationSystem",
+      "irrigationSystemLabel",
       "quantity",
       "dose",
       "unit",
+      "unitLabel",
       "waterOrigins",
       "meter",
       "nitrogenDose",
       "nitrogenUnit",
+      "nitrogenUnitLabel",
       "phosphorusDose",
       "phosphorusUnit",
+      "phosphorusUnitLabel",
       "energyType",
     ]);
     if (f === undefined) {
@@ -618,11 +659,12 @@ const fertigation =
     if (countGiven(f, ["quantity", "dose"]) === 0) {
       ctx.report("AT_LEAST_ONE", path, "Give the water's quantity or dose.");
     }
-    const irrigationSystem = required(f, "irrigationSystem", intOf(9));
-    check("irrigationSystem", irrigationSystem, [...path, "irrigationSystem"]);
+    // Annex III, Part I, C.f and l.
+    const irrigationSystem = coded(f, "irrigationSystem", intOf(9), "both");
+    check("irrigationSystem", irrigationSystem.code, [...path, "irrigationSystem"]);
     const units = ["unit", "nitrogenUnit", "phosphorusUnit"].map((name) => {
-      const unit = required(f, name, intOf(99));
-      check("unit", unit, [...path, name]);
+      const unit = coded(f, name, intOf(99), "both");
+      check("unit", unit.code, [...path, name]);
       return unit;
     });
     const waterOrigins = optional(
@@ -633,16 +675,20 @@ const fertigation =
     const energyType = optional(f, "energyType", intOf(99));
     check("energyType", energyType, [...path, "energyType"]);
     return build<Fertigation>({
-      irrigationSystem,
+      irrigationSystem: irrigationSystem.code,
+      irrigationSystemLabel: irrigationSystem.label,
       quantity: optional(f, "quantity", decimalOf(8, 2)),
       dose: optional(f, "dose", decimalOf(8, 2)),
-      unit: units[0],
+      unit: units[0]?.code,
+      unitLabel: units[0]?.label,
       waterOrigins,
       meter: optional(f, "meter", textOf(14)),
       nitrogenDose: required(f, "nitrogenDose", decimalOf(3, 2)),
-      nitrogenUnit: units[1],
+      nitrogenUnit: units[1]?.code,
+      nitrogenUnitLabel: units[1]?.label,
       phosphorusDose: required(f, "phosphorusDose", decimalOf(3, 2)),
-      phosphorusUnit: units[2],
+      phosphorusUnit: units[2]?.code,
+      phosphorusUnitLabel: units[2]?.label,
       energyType,
     });
   };
@@ -693,12 +739,13 @@ function fertilisation(
       end,
       sustainableInputManagement: optional(f, "sustainableInputManagement", bool),
       goodPractices,
-      material: optional(f, "material", material(check)),
-      application: optional(f, "application", application(check)),
+      // Annex III, Part I, C.c, d, f and j.
+      material: requiredFor(f, "material", material(check), "annex-iii"),
+      application: requiredFor(f, "application", application(check), "annex-iii"),
       equipment: optional(f, "equipment", fertiliserEquipment(check)),
       irrigationGoodPractices,
       fertigation: optional(f, "fertigation", fertigation(check)),
-      dgcs: dgcList(f, dgcWithArea),
+      dgcs: dgcList(f, dgcWithTreatedArea),
     });
   });
 }
@@ -717,6 +764,7 @@ function fertilisationPlan(
     "potassiumNeed",
     "yieldTarget",
     "previousCrop",
+    "previousCropLabel",
     "toolUsed",
     "generatedOn",
     "dgcs",
@@ -727,8 +775,8 @@ function fertilisationPlan(
   const { id, deleted } = activityHeader(f);
   return ctx.withRecord(id, () => {
     const generatedOn = required(f, "generatedOn", date);
-    const previousCrop = required(f, "previousCrop", intOf(9999));
-    checker(ctx, catalogues, generatedOn)("crop", previousCrop, [...path, "previousCrop"]);
+    const previousCrop = coded(f, "previousCrop", intOf(9999), "cue");
+    checker(ctx, catalogues, generatedOn)("crop", previousCrop.code, [...path, "previousCrop"]);
     return build<FertilisationPlan>({
       id,
       deleted,
@@ -736,7 +784,8 @@ function fertilisationPlan(
       phosphorusNeed: required(f, "phosphorusNeed", decimalOf(8, 2)),
       potassiumNeed: required(f, "potassiumNeed", decimalOf(8, 2)),
       yieldTarget: required(f, "yieldTarget", decimalOf(8, 2)),
-      previousCrop,
+      previousCrop: previousCrop.code,
+      previousCropLabel: previousCrop.label,
       toolUsed: required(f, "toolUsed", bool),
       generatedOn,
       dgcs: dgcList(f, dgcReference),
@@ -756,8 +805,10 @@ function irrigation(
     "start",
     "end",
     "system",
+    "systemLabel",
     "quantity",
     "unit",
+    "unitLabel",
     "waterOrigins",
     "energyType",
     "meter",
@@ -771,10 +822,11 @@ function irrigation(
   return ctx.withRecord(id, () => {
     const { start, end } = activityDates(f);
     const check = checker(ctx, catalogues, start);
-    const system = required(f, "system", intOf(99));
-    check("irrigationSystem", system, [...path, "system"]);
-    const unit = required(f, "unit", intOf(99));
-    check("unit", unit, [...path, "unit"]);
+    const system = coded(f, "system", intOf(99), "cue");
+    check("irrigationSystem", system.code, [...path, "system"]);
+    // Annex III, Part I, C.l: the water applied.
+    const unit = coded(f, "unit", intOf(99), "both");
+    check("unit", unit.code, [...path, "unit"]);
     const waterOrigins = optional(
       f,
       "waterOrigins",
@@ -792,9 +844,11 @@ function irrigation(
       deleted,
       start,
       end,
-      system,
+      system: system.code,
+      systemLabel: system.label,
       quantity: required(f, "quantity", decimalOf(6, 2)),
-      unit,
+      unit: unit.code,
+      unitLabel: unit.label,
       waterOrigins,
       energyType,
       meter: optional(f, "meter", textOf(14)),
@@ -817,9 +871,12 @@ function parcel(
     "sigpacUse",
     "landUse",
     "crop",
+    "cropLabel",
     "variety",
+    "varietyLabel",
     "irrigated",
     "irrigationSystem",
+    "irrigationSystemLabel",
     "protectedCultivation",
     "protectionType",
     "certification",
@@ -829,7 +886,10 @@ function parcel(
   }
   const check = checker(ctx, catalogues, undefined);
   const irrigated = required(f, "irrigated", bool);
-  if (irrigated === false && f.values.has("irrigationSystem")) {
+  if (
+    irrigated === false &&
+    (f.values.has("irrigationSystem") || f.values.has("irrigationSystemLabel"))
+  ) {
     ctx.report(
       "CONFLICT",
       [...path, "irrigationSystem"],
@@ -846,22 +906,25 @@ function parcel(
   }
   const sigpacUse = required(f, "sigpacUse", textOf(2, /^[A-Z]{2}$/));
   check("sigpacUse", sigpacUse, [...path, "sigpacUse"]);
-  const crop = optional(f, "crop", intOf(9999));
-  check("crop", crop, [...path, "crop"]);
-  const variety = optional(f, "variety", intOf(9999));
-  check("variety", variety, [...path, "variety"]);
-  const irrigationSystem = optional(f, "irrigationSystem", intOf(99));
-  check("irrigationSystem", irrigationSystem, [...path, "irrigationSystem"]);
+  const crop = coded(f, "crop", intOf(9999), "none");
+  check("crop", crop.code, [...path, "crop"]);
+  const variety = coded(f, "variety", intOf(9999), "none");
+  check("variety", variety.code, [...path, "variety"]);
+  const irrigationSystem = coded(f, "irrigationSystem", intOf(99), "none");
+  check("irrigationSystem", irrigationSystem.code, [...path, "irrigationSystem"]);
   return build<Parcel>({
     number: required(f, "number", intOf(99_999, 1)),
     sigpac: required(f, "sigpac", sigpac),
     area: required(f, "area", decimalOf(6, 4)),
     sigpacUse,
     landUse: required(f, "landUse", oneOf(["crop", "pasture", "forestry"])),
-    crop,
-    variety,
+    crop: crop.code,
+    cropLabel: crop.label,
+    variety: variety.code,
+    varietyLabel: variety.label,
     irrigated,
-    irrigationSystem,
+    irrigationSystem: irrigationSystem.code,
+    irrigationSystemLabel: irrigationSystem.label,
     protectedCultivation,
     protectionType: optional(f, "protectionType", textOf(100)),
     certification: optional(f, "certification", textOf(150)),
@@ -1016,8 +1079,21 @@ export function readLogbook(
       ),
     );
   };
+  const holdingValue = required(f, "holding", (c, v, p) => holding(c, catalogues, v, p));
+  // Annex III, Part I, A.2: the list of the holding's parcels.
+  if (ctx.target === "annex-iii") {
+    const parcels = f.values.get("parcels");
+    if (parcels === undefined || (Array.isArray(parcels) && parcels.length === 0)) {
+      ctx.report(
+        parcels === undefined ? "REQUIRED" : "AT_LEAST_ONE",
+        [...path, "parcels"],
+        "RD 1311/2012, Annex III, Part I requires the holding's parcels.",
+        "annex-iii",
+      );
+    }
+  }
   return build<Logbook>({
-    holding: required(f, "holding", (c, v, p) => holding(c, catalogues, v, p)),
+    holding: holdingValue,
     cropDelimitations: records("cropDelimitations", cropDelimitation, "code"),
     treatments: records("treatments", treatment, "id"),
     fertilisations: records("fertilisations", fertilisation, "id"),

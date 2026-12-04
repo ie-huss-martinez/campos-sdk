@@ -5,7 +5,7 @@
  * for Spain.
  */
 import type { Result } from "../issues.ts";
-import type { ValidLogbook } from "../model.ts";
+import type { PrintableLogbook, ValidLogbook } from "../model.ts";
 import { type Cell, type LabelOptions, readLabeller, tabulate, tabulateExports } from "./tables.ts";
 
 /** One CSV file. */
@@ -54,7 +54,7 @@ const csv = (header: readonly string[], rows: readonly (readonly string[])[]): s
 const joined = (cell: Cell): string => cell.join(LINE_JOIN);
 
 /**
- * Exports a validated logbook as CSV files: one for the holding and one per
+ * Exports a logbook validated for either target as CSV files: one for the holding and one per
  * table, with the same content as the printed logbook, then one per kind of
  * record that only the CUE document holds, such as sowings. Every field
  * is quoted, and any field a spreadsheet would run as a formula is kept as
@@ -62,7 +62,7 @@ const joined = (cell: Cell): string => cell.join(LINE_JOIN);
  * left out.
  */
 export function renderLogbookCsv(
-  logbook: ValidLogbook,
+  logbook: ValidLogbook | PrintableLogbook,
   options: RenderCsvOptions = {},
 ): Result<LogbookCsv> {
   const labeller = readLabeller(logbook, options);

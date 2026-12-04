@@ -8,6 +8,7 @@ describe("the package's public API", () => {
       "CUE_VERSIONS",
       "INTERFACE_VERSIONS",
       "ISSUE_CODES",
+      "VALIDATION_TARGETS",
       "cueVersionForInterface",
       "renderCue",
       "renderLogbookCsv",

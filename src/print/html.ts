@@ -5,7 +5,7 @@
  * Spanish, the language of the regulation and of the inspectors who read it.
  */
 import type { Result } from "../issues.ts";
-import type { ValidLogbook } from "../model.ts";
+import type { PrintableLogbook, ValidLogbook } from "../model.ts";
 import { type Cell, type LabelOptions, readLabeller, type Table, tabulate } from "./tables.ts";
 
 /** The printed logbook. */
@@ -66,13 +66,14 @@ const table = (t: Table): string => {
 };
 
 /**
- * Renders a validated logbook as a printable HTML document, with the fields
- * of RD 1311/2012, Annex III, Part I. Every value is escaped, and the
+ * Renders a logbook validated for either target as a printable HTML document,
+ * with the fields of RD 1311/2012, Annex III, Part I. A code prints with the
+ * snapshot's label or the record's own words, and words alone print as given. Every value is escaped, and the
  * document has no script and loads nothing. Records that only ask the
  * administration to delete something are left out.
  */
 export function renderLogbookHtml(
-  logbook: ValidLogbook,
+  logbook: ValidLogbook | PrintableLogbook,
   options: RenderHtmlOptions = {},
 ): Result<LogbookHtml> {
   const labeller = readLabeller(logbook, options);

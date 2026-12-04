@@ -1,4 +1,5 @@
 import type { PathSegment } from "../issues.ts";
+import { TARGET_NAMES, type ValidationTarget } from "../targets.ts";
 import { type Context, readList } from "./context.ts";
 import { boolean, decimal, digits, integer, isoDate, isoTime, text } from "./fields.ts";
 import { checkNif } from "./nif.ts";
@@ -30,6 +31,81 @@ export const required = <T>(f: Fields, name: string, read: Reader<T>): T | undef
   }
   return optional(f, name, read);
 };
+
+/**
+ * Reads a field that `target` requires and the other targets leave optional,
+ * reporting `REQUIRED`, tagged with the target, when it is missing.
+ */
+export const requiredFor = <T>(
+  f: Fields,
+  name: string,
+  read: Reader<T>,
+  target: ValidationTarget,
+): T | undefined => {
+  if (f.ctx.target === target && !f.values.has(name)) {
+    f.ctx.report(
+      "REQUIRED",
+      [...f.path, name],
+      `${TARGET_NAMES[target]} requires this field.`,
+      target,
+    );
+    return undefined;
+  }
+  return optional(f, name, read);
+};
+
+/** At most this many characters in a code's words, such as `cropLabel`. */
+export const MAX_LABEL = 150;
+
+/**
+ * What each target needs of a catalogue code ([ADR 0012](../../docs/adr/0012-validation-by-target.md)):
+ * - `both`: the CUE needs the code; Annex III needs what it says, as the code
+ *   or in words;
+ * - `cue`: the CUE needs the code; Annex III doesn't ask for it;
+ * - `none`: neither target needs it.
+ */
+export type Need = "both" | "cue" | "none";
+
+/** A catalogue code and its words, either of which may be absent. */
+export interface Coded<T> {
+  readonly code: T | undefined;
+  readonly label: string | undefined;
+}
+
+/**
+ * Reads a catalogue code and its words, which the record names `labelName`,
+ * as the validation target needs them. The CUE target reports a missing code
+ * as `REQUIRED`; the Annex III target reports a value given neither way as
+ * `AT_LEAST_ONE`, at the code's path. Both issues are tagged with the target.
+ */
+export function coded<T>(
+  f: Fields,
+  name: string,
+  read: Reader<T>,
+  need: Need,
+  labelName = `${name}Label`,
+): Coded<T> {
+  const label = optional(f, labelName, textOf(MAX_LABEL));
+  const target = f.ctx.target;
+  if (need !== "none" && !f.values.has(name)) {
+    if (target === "cue-3.11.4") {
+      f.ctx.report(
+        "REQUIRED",
+        [...f.path, name],
+        `${TARGET_NAMES[target]} requires this catalogue code.`,
+        target,
+      );
+    } else if (need === "both" && !f.values.has(labelName)) {
+      f.ctx.report(
+        "AT_LEAST_ONE",
+        [...f.path, name],
+        `${TARGET_NAMES[target]} requires this value: give the code (${name}) or its words (${labelName}).`,
+        target,
+      );
+    }
+  }
+  return { code: optional(f, name, read), label };
+}
 
 /** How many of the named fields are given. */
 export const countGiven = (f: Fields, names: readonly string[]): number =>

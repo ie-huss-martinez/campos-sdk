@@ -1,4 +1,5 @@
 import type { Issue, IssueCode, PathSegment } from "../issues.ts";
+import { DEFAULT_TARGET, type ValidationTarget } from "../targets.ts";
 
 /** Validation stops collecting after this many issues. */
 export const MAX_ISSUES = 1000;
@@ -15,16 +16,30 @@ const SHOWABLE_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
  */
 export class Context {
   readonly issues: Issue[] = [];
+  /** What the logbook is validated for. */
+  readonly target: ValidationTarget;
   #full = false;
   #recordId: number | undefined;
+
+  constructor(target: ValidationTarget = DEFAULT_TARGET) {
+    this.target = target;
+  }
 
   /** Whether the issue limit was reached. */
   get full(): boolean {
     return this.#full;
   }
 
-  /** Reports an issue at `path`. */
-  report(code: IssueCode, path: readonly PathSegment[], message: string): void {
+  /**
+   * Reports an issue at `path`. `target` names the validation target that
+   * requires the field, when the model alone doesn't.
+   */
+  report(
+    code: IssueCode,
+    path: readonly PathSegment[],
+    message: string,
+    target?: ValidationTarget,
+  ): void {
     if (this.#full) {
       return;
     }
@@ -39,10 +54,13 @@ export class Context {
       );
       return;
     }
-    const issue: Issue =
-      this.#recordId === undefined
-        ? { code, path: Object.freeze([...path]), message }
-        : { code, path: Object.freeze([...path]), recordId: this.#recordId, message };
+    const issue: Issue = {
+      code,
+      path: Object.freeze([...path]),
+      ...(this.#recordId === undefined ? {} : { recordId: this.#recordId }),
+      ...(target === undefined ? {} : { target }),
+      message,
+    };
     this.issues.push(Object.freeze(issue));
   }
 

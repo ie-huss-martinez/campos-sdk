@@ -478,7 +478,10 @@ function treatedSeedRow(u: TreatedSeedUse, l: Labeller): Cell[] {
     lines([date(u.date)]),
     lines([l.coded("crop", u.crop, u.cropLabel)]),
     lines([l.coded("seedTreatment", u.treatment, u.treatmentLabel)]),
-    lines([u.lot === undefined ? undefined : `Lote ${u.lot}`, `${number(u.quantity)} kg`]),
+    lines([
+      u.lot === undefined ? undefined : `Lote ${u.lot}`,
+      u.quantity === undefined ? undefined : `${number(u.quantity)} kg`,
+    ]),
     lines((u.products ?? []).map((p) => productName(l, p))),
     lines((u.products ?? []).map((p) => productAmount(l, p))),
     lines([l.coded("efficacy", u.efficacy, u.efficacyLabel)]),
@@ -489,7 +492,14 @@ function treatedSeedRow(u: TreatedSeedUse, l: Labeller): Cell[] {
 function postHarvestRow(t: PostHarvestTreatment, l: Labeller): Cell[] {
   return [
     lines([date(t.date)]),
-    lines([`${l.coded("plantProduct", t.product, t.productLabel)}, ${number(t.quantity)} kg`]),
+    lines([
+      [
+        l.coded("plantProduct", t.product, t.productLabel),
+        t.quantity === undefined ? undefined : `${number(t.quantity)} kg`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    ]),
     lines(targetLines(l, t.targets)),
     lines(peopleLines(t.applicators, t.adviser)),
     lines(t.products.map((p) => productName(l, p))),
@@ -550,8 +560,12 @@ function fertilisationRow(f: Fertilisation, l: Labeller): Cell[] {
           g.dose === undefined
             ? undefined
             : `Dosis de riego: ${withUnit(l, g.dose, g.unit, g.unitLabel)}`,
-          `N nítrico: ${withUnit(l, g.nitrogenDose, g.nitrogenUnit, g.nitrogenUnitLabel)}`,
-          `P₂O₅: ${withUnit(l, g.phosphorusDose, g.phosphorusUnit, g.phosphorusUnitLabel)}`,
+          g.nitrogenDose === undefined
+            ? undefined
+            : `N nítrico: ${withUnit(l, g.nitrogenDose, g.nitrogenUnit, g.nitrogenUnitLabel)}`,
+          g.phosphorusDose === undefined
+            ? undefined
+            : `P₂O₅: ${withUnit(l, g.phosphorusDose, g.phosphorusUnit, g.phosphorusUnitLabel)}`,
         ];
   return [
     lines([period(f.start, f.end)]),

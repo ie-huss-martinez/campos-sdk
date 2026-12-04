@@ -336,7 +336,8 @@ export function treatedSeedUse(
       crop: crop.code,
       cropLabel: crop.label,
       lot: optional(f, "lot", textOf(10)),
-      quantity: required(f, "quantity", decimalOf(6, 2)),
+      // Annex III, Part I, B.e asks for the product used, not the seed's weight.
+      quantity: requiredFor(f, "quantity", decimalOf(6, 2), "cue-3.11.4"),
       // Annex III, Part I, B.e: the product used on the seed.
       products: requiredFor(
         f,
@@ -391,7 +392,8 @@ export function postHarvestTreatment(
       date: treated,
       product: treatedProduct.code,
       productLabel: treatedProduct.label,
-      quantity: required(f, "quantity", decimalOf(6, 2)),
+      // Annex III, Part I, B.f asks for no amount of harvested product.
+      quantity: requiredFor(f, "quantity", decimalOf(6, 2), "cue-3.11.4"),
       targets: required(f, "targets", targetsOf(check, ["diseases", "pests", "regulators"])),
       justifications: justifications(f, check),
       products: required(

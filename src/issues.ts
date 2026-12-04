@@ -1,3 +1,5 @@
+import type { ValidationTarget } from "./targets.ts";
+
 /**
  * The codes an {@link Issue} can carry. They are part of the public API:
  * a code is never renamed or reused, and an application can map each one to
@@ -76,6 +78,12 @@ export interface Issue {
    * has a valid one, such as a treatment's `id`.
    */
   readonly recordId?: number;
+  /**
+   * The validation target that requires the field, when the model alone
+   * doesn't: such as `"cue-3.11.4"` for a FEGA catalogue code the printed
+   * logbook can do without, or `"annex-iii"` for the holder's name.
+   */
+  readonly target?: ValidationTarget;
   /** A description in English, for developers. It never contains input. */
   readonly message: string;
 }

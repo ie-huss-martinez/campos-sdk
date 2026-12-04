@@ -19,5 +19,7 @@ export { renderLogbookCsv } from "./print/csv.ts";
 export type { LogbookHtml, RenderHtmlOptions } from "./print/html.ts";
 export { renderLogbookHtml } from "./print/html.ts";
 export type { DgcLabel } from "./print/labels.ts";
-export type { ValidateOptions } from "./validate.ts";
+export type { ValidationTarget } from "./targets.ts";
+export { VALIDATION_TARGETS } from "./targets.ts";
+export type { LogbookFor, ValidateOptions } from "./validate.ts";
 export { validateLogbook } from "./validate.ts";

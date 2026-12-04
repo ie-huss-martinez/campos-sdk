@@ -127,6 +127,23 @@ export class Labeller {
     return code === undefined ? undefined : this.label(catalogue, code);
   }
 
+  /**
+   * A code and the record's own words for it (ADR 0012): `label (code)`,
+   * with the snapshot's label first and the record's after it; the code
+   * alone; or, without a code, the record's words. Unescaped.
+   */
+  coded(
+    catalogue: CatalogueName,
+    code: number | string | undefined,
+    words: string | undefined,
+  ): string | undefined {
+    if (code === undefined) {
+      return words;
+    }
+    const label = this.catalogues.get(catalogue)?.get(codeKey(code))?.label ?? words;
+    return label === undefined ? String(code) : `${label} (${code})`;
+  }
+
   codes(catalogue: CatalogueName, codes: readonly number[] | undefined): string[] {
     return (codes ?? []).map((code) => this.label(catalogue, code));
   }
@@ -146,7 +163,17 @@ export class Labeller {
     const declared = this.declared.get(reference.declaredDgc);
     return declared === undefined
       ? `DGC propia ${reference.declaredDgc}`
-      : `${sigpac(declared)}: ${this.code("crop", declared.crop)}`;
+      : `${sigpac(declared)}: ${this.crop(declared)}`;
+  }
+
+  /** A declared crop delimitation's crop and variety: Annex III, Part I, B.e. */
+  crop(d: CropDelimitation): string {
+    return [
+      this.coded("crop", d.crop, d.cropLabel),
+      this.coded("variety", d.variety, d.varietyLabel),
+    ]
+      .filter((part) => part !== undefined)
+      .join(" / ");
   }
 
   /** A crop delimitation with the area concerned. */
@@ -225,12 +252,12 @@ function parcelRow(p: Parcel, l: Labeller): Cell[] {
     lines([
       l.label("sigpacUse", p.sigpacUse),
       LAND_USE[p.landUse],
-      l.code("crop", p.crop),
-      l.code("variety", p.variety),
+      l.coded("crop", p.crop, p.cropLabel),
+      l.coded("variety", p.variety, p.varietyLabel),
     ]),
     lines([
       p.irrigated ? "Regadío" : "Secano",
-      l.code("irrigationSystem", p.irrigationSystem),
+      l.coded("irrigationSystem", p.irrigationSystem, p.irrigationSystemLabel),
       p.protectedCultivation ? "Protegido" : "Al aire libre",
       p.protectionType,
     ]),
@@ -295,7 +322,10 @@ function holdingRows(h: Logbook["holding"], l: Labeller): ReadonlyArray<readonly
     ["NIF de la unidad gestora", h.managingUnitNif],
     // Identifiers are written with a word that names them, so a spreadsheet
     // never reads one as a number (ADR 0007).
-    ["Organismo pagador", l.named("payingAgency", h.payingAgency, "Código")],
+    [
+      "Organismo pagador",
+      h.payingAgency === undefined ? undefined : l.named("payingAgency", h.payingAgency, "Código"),
+    ],
     [
       "Entidad de asesoramiento",
       h.advisoryEntity === undefined
@@ -330,19 +360,23 @@ function delimitationsTable(records: readonly CropDelimitation[], l: Labeller): 
         lines([sigpac(d)]),
         lines([d.cadastralReference]),
         lines([d.area === undefined ? undefined : number(d.area)]),
-        lines([l.code("crop", d.crop), l.code("variety", d.variety)]),
+        lines([
+          l.coded("crop", d.crop, d.cropLabel),
+          l.coded("variety", d.variety, d.varietyLabel),
+        ]),
         lines([d.irrigated ? "Regadío" : "Secano", l.code("croppingSystem", d.croppingSystem)]),
         lines([d.to === undefined ? `Desde ${date(d.from)}` : period(d.from, d.to)]),
       ]),
   };
 }
 
-/** The problems a treatment targets, of whichever kinds its record has. */
+/** The problems a treatment targets, of whichever kinds its record has, then those in words. */
 const targetLines = (l: Labeller, t: TreatmentTargets): string[] => [
   ...l.codes("disease", t.diseases),
   ...l.codes("pest", t.pests),
   ...l.codes("weed", t.weeds),
   ...l.codes("growthRegulator", t.regulators),
+  ...(t.labels ?? []),
 ];
 
 /** Who applied a treatment, and who advised it. */
@@ -367,19 +401,34 @@ const productName = (
     p.registrationNumber !== undefined
       ? `nº de registro ${p.registrationNumber}`
       : l.code("exceptionalAuthorisation", p.activeSubstance);
-  // Seed bought already treated may come with no trade name.
-  const name = p.tradeName ?? `Producto de tipo ${l.label("productType", p.type)}`;
-  return detail === undefined ? name : `${name} (${detail})`;
+  // Seed bought already treated may come with no trade name, and a record
+  // validated for Annex III with no product type: validation guarantees a
+  // name, a type or a registration.
+  const name =
+    p.tradeName ??
+    (p.type === undefined ? undefined : `Producto de tipo ${l.label("productType", p.type)}`);
+  return name === undefined ? `${detail}` : detail === undefined ? name : `${name} (${detail})`;
 };
 
+/** A value and its unit, by code or in words. */
+const withUnit = (
+  l: Labeller,
+  value: number,
+  unit: number | undefined,
+  unitLabel: string | undefined,
+): string => [number(value), l.coded("unit", unit, unitLabel)].filter(Boolean).join(" ");
+
 /** A product's dose or quantity. Validation guarantees it has one, and not both. */
-const productAmount = (l: Labeller, p: Pick<TreatmentProduct, "dose" | "quantity" | "unit">) =>
+const productAmount = (
+  l: Labeller,
+  p: Pick<TreatmentProduct, "dose" | "quantity" | "unit" | "unitLabel">,
+) =>
   p.dose === undefined
-    ? `Cantidad: ${number(p.quantity as number)} ${l.label("unit", p.unit)}`
-    : `Dosis: ${number(p.dose)} ${l.label("unit", p.unit)}`;
+    ? `Cantidad: ${withUnit(l, p.quantity as number, p.unit, p.unitLabel)}`
+    : `Dosis: ${withUnit(l, p.dose, p.unit, p.unitLabel)}`;
 
 /** Why a treatment was applied, one justification per line. */
-const justificationLines = (l: Labeller, justifications: readonly number[]): string[] =>
+const justificationLines = (l: Labeller, justifications: readonly number[] | undefined): string[] =>
   l.codes("justification", justifications).map((j) => `Justificación: ${j}`);
 
 function treatmentRow(t: Treatment, l: Labeller): Cell[] {
@@ -389,15 +438,13 @@ function treatmentRow(t: Treatment, l: Labeller): Cell[] {
     ...(t.products ?? []).map((p) => productName(l, p)),
     t.otherMeasure === undefined
       ? undefined
-      : `Otra medida: ${l.code("protectionMeasure", t.otherMeasure.type)}`,
+      : `Otra medida: ${l.coded("protectionMeasure", t.otherMeasure.type, t.otherMeasure.label)}`,
   ];
   const amounts = [
     ...(t.products ?? []).map((p) => productAmount(l, p)),
     t.otherMeasure?.quantity === undefined
       ? undefined
-      : [number(t.otherMeasure.quantity), l.code("unit", t.otherMeasure.unit)]
-          .filter(Boolean)
-          .join(" "),
+      : withUnit(l, t.otherMeasure.quantity, t.otherMeasure.unit, t.otherMeasure.unitLabel),
   ];
   const equipmentLines = t.applicators.map(
     (a) => `${equipment(a.equipment)}${a.equipment.manual ? ", aplicación manual" : ""}`,
@@ -416,7 +463,7 @@ function treatmentRow(t: Treatment, l: Labeller): Cell[] {
     lines(products),
     lines(equipmentLines),
     lines(amounts),
-    lines([l.code("efficacy", t.efficacy)]),
+    lines([l.coded("efficacy", t.efficacy, t.efficacyLabel)]),
     lines(notes),
   ];
 }
@@ -424,12 +471,12 @@ function treatmentRow(t: Treatment, l: Labeller): Cell[] {
 function treatedSeedRow(u: TreatedSeedUse, l: Labeller): Cell[] {
   return [
     lines([date(u.date)]),
-    lines([l.code("crop", u.crop)]),
-    lines([l.code("seedTreatment", u.treatment)]),
+    lines([l.coded("crop", u.crop, u.cropLabel)]),
+    lines([l.coded("seedTreatment", u.treatment, u.treatmentLabel)]),
     lines([u.lot === undefined ? undefined : `Lote ${u.lot}`, `${number(u.quantity)} kg`]),
     lines((u.products ?? []).map((p) => productName(l, p))),
     lines((u.products ?? []).map((p) => productAmount(l, p))),
-    lines([l.code("efficacy", u.efficacy)]),
+    lines([l.coded("efficacy", u.efficacy, u.efficacyLabel)]),
     lines([u.notes]),
   ];
 }
@@ -437,13 +484,13 @@ function treatedSeedRow(u: TreatedSeedUse, l: Labeller): Cell[] {
 function postHarvestRow(t: PostHarvestTreatment, l: Labeller): Cell[] {
   return [
     lines([date(t.date)]),
-    lines([`${l.code("plantProduct", t.product)}, ${number(t.quantity)} kg`]),
+    lines([`${l.coded("plantProduct", t.product, t.productLabel)}, ${number(t.quantity)} kg`]),
     lines(targetLines(l, t.targets)),
     lines(peopleLines(t.applicators, t.adviser)),
     lines(t.products.map((p) => productName(l, p))),
     lines(t.applicators.map((a) => equipment(a.equipment))),
     lines(t.products.map((p) => productAmount(l, p))),
-    lines([l.code("efficacy", t.efficacy)]),
+    lines([l.coded("efficacy", t.efficacy, t.efficacyLabel)]),
     lines([...justificationLines(l, t.justifications), t.notes]),
   ];
 }
@@ -456,15 +503,13 @@ function premisesRow(t: PremisesTreatment, l: Labeller): Cell[] {
     lines(peopleLines(t.applicators, t.adviser)),
     lines(
       t.buildings.map((b) =>
-        b.volume === undefined
-          ? "Toda la edificación"
-          : [number(b.volume), l.code("unit", b.unit)].filter(Boolean).join(" "),
+        b.volume === undefined ? "Toda la edificación" : withUnit(l, b.volume, b.unit, b.unitLabel),
       ),
     ),
     lines(t.products.map((p) => productName(l, p))),
     lines(t.applicators.map((a) => equipment(a.equipment))),
     lines(t.products.map((p) => productAmount(l, p))),
-    lines([l.code("efficacy", t.efficacy)]),
+    lines([l.coded("efficacy", t.efficacy, t.efficacyLabel)]),
     lines([...justificationLines(l, t.justifications), t.notes]),
   ];
 }
@@ -476,8 +521,8 @@ const shares = (
 ): string[] =>
   (list ?? []).map((share) =>
     share.percent === undefined
-      ? `${l.code(catalogue, share.type)}`
-      : `${l.code(catalogue, share.type)}: ${number(share.percent)} %`,
+      ? `${l.coded(catalogue, share.type, share.label)}`
+      : `${l.coded(catalogue, share.type, share.label)}: ${number(share.percent)} %`,
   );
 
 function fertilisationRow(f: Fertilisation, l: Labeller): Cell[] {
@@ -496,28 +541,28 @@ function fertilisationRow(f: Fertilisation, l: Labeller): Cell[] {
       : [
           g.quantity === undefined
             ? undefined
-            : `Agua: ${number(g.quantity)} ${l.code("unit", g.unit)}`,
+            : `Agua: ${withUnit(l, g.quantity, g.unit, g.unitLabel)}`,
           g.dose === undefined
             ? undefined
-            : `Dosis de riego: ${number(g.dose)} ${l.code("unit", g.unit)}`,
-          `N nítrico: ${number(g.nitrogenDose)} ${l.code("unit", g.nitrogenUnit)}`,
-          `P₂O₅: ${number(g.phosphorusDose)} ${l.code("unit", g.phosphorusUnit)}`,
+            : `Dosis de riego: ${withUnit(l, g.dose, g.unit, g.unitLabel)}`,
+          `N nítrico: ${withUnit(l, g.nitrogenDose, g.nitrogenUnit, g.nitrogenUnitLabel)}`,
+          `P₂O₅: ${withUnit(l, g.phosphorusDose, g.phosphorusUnit, g.phosphorusUnitLabel)}`,
         ];
   return [
     lines([period(f.start, f.end)]),
     lines(f.dgcs.map((dgc) => l.dgcWithArea(dgc))),
-    lines([l.code("fertilisationType", a?.type)]),
+    lines([l.coded("fertilisationType", a?.type, a?.typeLabel)]),
     lines([
-      l.code("fertiliserMaterial", m?.type),
+      l.coded("fertiliserMaterial", m?.type, m?.typeLabel),
       l.code("fertiliserMaterialDetail", m?.detail),
       a?.productName,
     ]),
     lines(supplier),
     lines([
-      l.code("fertiliserApplicationMethod", a?.method),
+      l.coded("fertiliserApplicationMethod", a?.method, a?.methodLabel),
       g === undefined
         ? undefined
-        : `Fertirrigación: ${l.code("irrigationSystem", g.irrigationSystem)}`,
+        : `Fertirrigación: ${l.coded("irrigationSystem", g.irrigationSystem, g.irrigationSystemLabel)}`,
     ]),
     lines([f.equipment === undefined ? undefined : equipment(f.equipment)]),
     lines([
@@ -528,7 +573,7 @@ function fertilisationRow(f: Fertilisation, l: Labeller): Cell[] {
       a?.sewageSludge === true ? "Lodos de depuración" : undefined,
       ...shares(l, "heavyMetal", m?.heavyMetals),
     ]),
-    lines([a === undefined ? undefined : `${number(a.dose)} ${l.code("unit", a.unit)}`]),
+    lines([a === undefined ? undefined : withUnit(l, a.dose, a.unit, a.unitLabel)]),
     lines([a?.serviceCompany === undefined ? undefined : `REGFER ${a.serviceCompany}`]),
     lines(water),
   ];
@@ -538,8 +583,8 @@ function irrigationRow(r: Irrigation, l: Labeller): Cell[] {
   return [
     lines([period(r.start, r.end)]),
     lines(r.dgcs.map((dgc) => l.dgcWithArea(dgc))),
-    lines([l.code("irrigationSystem", r.system)]),
-    lines([`${number(r.quantity)} ${l.code("unit", r.unit)}`]),
+    lines([l.coded("irrigationSystem", r.system, r.systemLabel)]),
+    lines([withUnit(l, r.quantity, r.unit, r.unitLabel)]),
     lines(l.codes("waterOrigin", r.waterOrigins)),
     lines([
       r.meter === undefined ? undefined : `Contador ${r.meter}`,
@@ -553,7 +598,7 @@ function planRow(p: FertilisationPlan, l: Labeller): Cell[] {
   return [
     lines([date(p.generatedOn)]),
     lines(p.dgcs.map((dgc) => l.dgc(dgc))),
-    lines([l.code("crop", p.previousCrop)]),
+    lines([l.coded("crop", p.previousCrop, p.previousCropLabel)]),
     lines([number(p.yieldTarget)]),
     lines([number(p.nitrogenNeed)]),
     lines([number(p.phosphorusNeed)]),
@@ -1003,7 +1048,9 @@ export function tabulate(logbook: Logbook, l: Labeller): Tabulated {
   ];
   tables.unshift(...partA);
   return {
-    title: `Cuaderno de explotación ${logbook.holding.reaCode}`,
+    // Validation for either target guarantees one: the REA code for the CUE,
+    // the holding's name for Annex III.
+    title: `Cuaderno de explotación ${logbook.holding.reaCode ?? logbook.holding.name}`,
     holdingTitle: "A. Datos generales de la explotación",
     holding: holdingRows(logbook.holding, l),
     tables,

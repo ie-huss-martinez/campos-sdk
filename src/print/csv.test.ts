@@ -82,23 +82,23 @@ describe("renderLogbookCsv", () => {
     expect(rows("cambios-de-cultivo.csv")).toEqual([
       '"Parcela";"Vigencia";"Cultivo y variedad";"Sistema de cultivo"',
       '"DGC 1234567890123456 (cultivo del registro 77)";"01/10/2027 – 30/09/2028";"10 | 101";"Regadío | 2"',
-      '"SIGPAC 47:186:0:0:5:120:3: 1";"Desde 01/10/2027";"10 | 101";"Secano | 2"',
+      '"SIGPAC 47:186:0:0:5:120:3: 1 / 101";"Desde 01/10/2027";"10 | 101";"Secano | 2"',
       "",
     ]);
     expect(rows("siembra.csv")).toEqual([
       '"Fecha";"Tipo";"Parcela y superficie";"Material vegetal";"Origen del material";"Fecha de inundación";"Maquinaria"',
-      '"20/10/2026 – 22/10/2026";"Siembra | Siembra directa | Resiembra";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha | SIGPAC 47:186:0:0:5:120:3: 1";"Semilla: 2256,25 kg | Dosis de siembra: 180,5 | Unidades de siembra de remolacha: 1,5";"Tratado: Sí | Adquirido: Sí | Fecha de adquisición: 15/09/2026 | Lote LOTE-2026-001";"05/11/2026";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
-      '"10/11/2026 – 12/11/2026";"Plantación";"SIGPAC 47:186:0:0:5:120:3: 1, 2,75 ha";"Semilla: 0 kg | Marco de plantación: 6 x 4 | Densidad: 416,67 plantas/ha";"Tratado: No | Adquirido: Sí | Fecha de adquisición: 02/11/2026";"";""',
+      '"20/10/2026 – 22/10/2026";"Siembra | Siembra directa | Resiembra";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha | SIGPAC 47:186:0:0:5:120:3: 1 / 101";"Semilla: 2256,25 kg | Dosis de siembra: 180,5 | Unidades de siembra de remolacha: 1,5";"Tratado: Sí | Adquirido: Sí | Fecha de adquisición: 15/09/2026 | Lote LOTE-2026-001";"05/11/2026";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
+      '"10/11/2026 – 12/11/2026";"Plantación";"SIGPAC 47:186:0:0:5:120:3: 1 / 101, 2,75 ha";"Semilla: 0 kg | Marco de plantación: 6 x 4 | Densidad: 416,67 plantas/ha";"Tratado: No | Adquirido: Sí | Fecha de adquisición: 02/11/2026";"";""',
       "",
     ]);
     expect(rows("labores.csv")).toEqual([
       '"Fecha";"Parcela y superficie";"Labor";"Restos";"Maquinaria"',
-      '"05/10/2026 – 06/10/2026";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2 | SIGPAC 47:186:0:0:5:120:3: 1";"Poda (4)";"Restos de desbroce depositados en el suelo: Sí | Restos de poda depositados en el suelo: No";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
+      '"05/10/2026 – 06/10/2026";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2 | SIGPAC 47:186:0:0:5:120:3: 1 / 101";"Poda (4)";"Restos de desbroce depositados en el suelo: Sí | Restos de poda depositados en el suelo: No";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
       "",
     ]);
     expect(rows("cosecha.csv")).toEqual([
       '"Fecha";"Tipo";"Parcela, superficie y producto";"Cantidad";"Finalidad";"Restos vegetales";"Material obtenido";"Maquinaria"',
-      '"10/07/2027 – 12/07/2027";"Cosecha o recolección";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2; producto: 30 | SIGPAC 47:186:0:0:5:120:3: 1; cubierta: 2, 3";"41250,5 3";"1";"2 | Restos segados depositados en el suelo: Sí";"Semillas para siembra: Sí | Plantas o plantones para plantación: No";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
+      '"10/07/2027 – 12/07/2027";"Cosecha o recolección";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2; producto: 30 | SIGPAC 47:186:0:0:5:120:3: 1 / 101; cubierta: 2, 3";"41250,5 3";"1";"2 | Restos segados depositados en el suelo: Sí";"Semillas para siembra: Sí | Plantas o plantones para plantación: No";"Tractor (UNE-01): 150,5 9, 1, 2 × 3 h/ha"',
       "",
     ]);
   });
@@ -204,12 +204,12 @@ describe("renderLogbookCsv", () => {
     ]);
     expect(rows("cubierta.csv")).toEqual([
       '"Fecha de establecimiento";"Parcela";"Tipo de cobertura";"Anchura de la cubierta (m)";"Anchura libre de la proyección de copa (m)"',
-      '"01/10/2026";"DGC 1234567890123456 (cultivo del registro 77) | SIGPAC 47:186:0:0:5:120:3: 1";"2";"2,5";"1,75"',
+      '"01/10/2026";"DGC 1234567890123456 (cultivo del registro 77) | SIGPAC 47:186:0:0:5:120:3: 1 / 101";"2";"2,5";"1,75"',
       "",
     ]);
     expect(rows("pastoreo.csv")).toEqual([
       '"Fecha";"Parcela y superficie";"Animales";"Ganado"',
-      '"01/08/2027 – 15/08/2027";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2 | SIGPAC 47:186:0:0:5:120:3: 1; cubierta: 3";"Propios: No | De terceros: Sí";"REGA ES000000000099: 120 × Ovino (2)"',
+      '"01/08/2027 – 15/08/2027";"DGC 1234567890123456 (cultivo del registro 77), 12,5 ha; cubierta: 2 | SIGPAC 47:186:0:0:5:120:3: 1 / 101; cubierta: 3";"Propios: No | De terceros: Sí";"REGA ES000000000099: 120 × Ovino (2)"',
       "",
     ]);
     expect(rows("ventas.csv")).toEqual([

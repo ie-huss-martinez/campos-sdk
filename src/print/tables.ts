@@ -402,8 +402,9 @@ const productName = (
       ? `nº de registro ${p.registrationNumber}`
       : l.code("exceptionalAuthorisation", p.activeSubstance);
   // Seed bought already treated may come with no trade name, and a record
-  // validated for Annex III with no product type: validation guarantees a
-  // name, a type or a registration.
+  // validated for Annex III with no product type. Validation guarantees at
+  // least one of: a trade name, a product type, a registration number or an
+  // exceptional authorisation.
   const name =
     p.tradeName ??
     (p.type === undefined ? undefined : `Producto de tipo ${l.label("productType", p.type)}`);

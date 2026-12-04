@@ -337,10 +337,16 @@ export function treatedSeedUse(
       cropLabel: crop.label,
       lot: optional(f, "lot", textOf(10)),
       quantity: required(f, "quantity", decimalOf(6, 2)),
-      products: optional(
+      // Annex III, Part I, B.e: the product used on the seed.
+      products: requiredFor(
         f,
         "products",
-        listOf(quantifiedProduct<SeedTreatmentProduct>(check, optional), 0, MAX_ITEMS),
+        listOf(
+          quantifiedProduct<SeedTreatmentProduct>(check, optional),
+          ctx.target === "annex-iii" ? 1 : 0,
+          MAX_ITEMS,
+        ),
+        "annex-iii",
       ),
       ...efficacyOf(f, check, "none"),
       notes: optional(f, "notes", textOf(150)),

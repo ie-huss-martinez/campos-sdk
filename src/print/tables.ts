@@ -407,7 +407,11 @@ const productName = (
   const name =
     p.tradeName ??
     (p.type === undefined ? undefined : `Producto de tipo ${l.label("productType", p.type)}`);
-  return name === undefined ? `${detail}` : detail === undefined ? name : `${name} (${detail})`;
+  if (name === undefined) {
+    // Known only by its registration number or exceptional authorisation.
+    return p.registrationNumber === undefined ? `Autorización excepcional ${detail}` : `${detail}`;
+  }
+  return detail === undefined ? name : `${name} (${detail})`;
 };
 
 /** A value and its unit, by code or in words. */

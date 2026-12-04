@@ -20,9 +20,9 @@ The model already leaves optional what the law doesn't require and lets a target
   - `"cue-3.11.4"`, the default, checks what it checked in 0.2.0, so a call without a target behaves as before. Its result, `ValidLogbook`, renders as CUE, HTML and CSV.
   - `"annex-iii"` checks what RD 1311/2012, Annex III, Part I requires, below. Its result, `PrintableLogbook`, renders as HTML and CSV.
   - Any other value is `UNSUPPORTED_VERSION` at `options.target`.
-- **The result's type follows the target:** `validateLogbook<T>` returns `Result<LogbookFor<T>>`, which is `ValidLogbook` for the CUE and `PrintableLogbook` for Annex III. Both are the model's `Logbook` with a brand only validation gives.
+- **The result's type follows the target,** through overloads: `ValidLogbook` without a target or with `"cue-3.11.4"`, `PrintableLogbook` with `"annex-iii"`, and either for a target known only as a `ValidationTarget`. `LogbookFor<T>` names the type for a target. Both are the model's `Logbook` with a brand only validation gives.
 - **`renderLogbookHtml` and `renderLogbookCsv` take either.** `renderCue` takes only `ValidLogbook`. A `PrintableLogbook` passed to it past the type system, from JavaScript or through a cast, gets `REQUIRED_BY_TARGET` at the root: validation records which logbooks it accepted for Annex III, in a `WeakSet` that holds nothing alive.
-- **Issues keep their codes.** An issue raised because a target requires a field the model leaves optional carries `target`, and its message names the target. A missing code for the CUE is `REQUIRED`; a value Annex III needs, given neither as a code nor in words, is `AT_LEAST_ONE` at the code's path. Issues from the model's own rules carry no `target`.
+- **Issues keep their codes.** An issue raised because a target requires a field the model leaves optional carries `target`, and its message names the target. So do the issues `renderCue` raises for what CUE 3.11.4 requires or can't hold. A missing code for the CUE is `REQUIRED`; a value Annex III needs, given neither as a code nor in words, is `AT_LEAST_ONE` at the code's path. Issues from the model's own rules carry no `target`.
 
 ### The model
 
@@ -60,7 +60,7 @@ Each line names the annex's item, the model's field and what the target requires
 - b. Parcel, premises or means of transport: `dgcs` or `buildings`, required by the model already.
 - c. Pest to control: `targets`, with at least one code or one problem in `targets.labels`.
 - d. Applicator and, where there is one, adviser: `applicators` (ROPO) required by the model already; `adviser` optional.
-- e. Crop, with species and variety: on a declared crop delimitation, crop and variety each as a code or in words. A delimitation of the register is described by the application's label, as before. For treated seed, the crop as a code or in words, and the product used: a seed product's trade name, registration number or exceptional authorisation. For a post-harvest treatment, the product treated as a code or in words.
+- e. Crop, with species and variety: on a declared crop delimitation, crop and variety each as a code or in words. A delimitation of the register is described by the application's label, as before. For treated seed, the crop as a code or in words, and the product used: at least one product, each with its trade name, registration number or exceptional authorisation. For a post-harvest treatment, the product treated as a code or in words.
 - f. Area treated, in hectares: on a treatment on the land, each crop delimitation's `area`, required. The volume of a building, "en los casos en que proceda": optional, as before.
 - g. Product's trade name and registration number: `tradeName` required by the model already; `registrationNumber`, or `activeSubstance` for an exceptional authorisation, required. A non-chemical measure gives its type as a code or in words.
 - h. Equipment, with its registration: required by the model already.
@@ -73,7 +73,7 @@ The CUE's justifications (`justifications`), product type and seed treatment are
 **C, fertilisation and irrigation:**
 
 - a. Date: required by the model already.
-- b. Area: each crop delimitation's `area`, required.
+- b. Area: each crop delimitation's `area` on a fertilisation, required.
 - c. Kind of treatment: `application` required, with its `type` as a code or in words.
 - d. Material: `material` required, with its `type` as a code or in words.
 - e. Supplier and its REGA, NIF or NIMA: optional, as the model holds them.
@@ -83,6 +83,8 @@ The CUE's justifications (`justifications`), product type and seed treatment are
 - j. Dose: `application.dose`, required, with its `unit` as a code or in words.
 - k. Service company: optional.
 - l. Irrigation water, where art. 17 applies: a fertigation's water, nitric nitrogen and phosphorus, each with its unit as a code or in words; an irrigation's water with its `unit` as a code or in words. An irrigation's `system` is optional.
+
+Section C's items apply "para cada tratamiento", a fertiliser's application. An irrigation without fertiliser isn't one: the printed logbook keeps irrigations, as before, with their water and unit, and an irrigation's area stays optional.
 
 **Beyond the annex:** a fertilisation plan's previous crop takes a code or words, and is optional for this target. The blocks the printed logbook leaves out (sowings, harvests, field operations, changes of crop, soil covers, grazings, sales, energy and preventive measures) keep their model rules under both targets, codes included; an application without the codes leaves them out.
 

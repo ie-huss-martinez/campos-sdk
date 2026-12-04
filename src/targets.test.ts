@@ -1,12 +1,12 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { copy, fullLogbook, minimalLogbook, wordedLogbook } from "../test/fixtures.ts";
 import { renderCue } from "./cue/render.ts";
-import type { Issue } from "./issues.ts";
+import type { Issue, Result } from "./issues.ts";
 import type { PrintableLogbook, ValidLogbook } from "./model.ts";
 import { renderLogbookCsv } from "./print/csv.ts";
 import { renderLogbookHtml } from "./print/html.ts";
 import { VALIDATION_TARGETS, type ValidationTarget } from "./targets.ts";
-import { validateLogbook } from "./validate.ts";
+import { type LogbookFor, validateLogbook } from "./validate.ts";
 
 type Json = Record<string, unknown>;
 
@@ -69,6 +69,15 @@ describe("validation targets", () => {
       // @ts-expect-error: a printable logbook doesn't render as CUE.
       renderCue(annex.value, { version: "3.11.4" });
     }
+    const target = "annex-iii" as ValidationTarget;
+    expectTypeOf(validateLogbook(fullLogbook, { target })).toEqualTypeOf<
+      Result<ValidLogbook | PrintableLogbook>
+    >();
+    expectTypeOf(validateLogbook(fullLogbook, { catalogues: {} })).toEqualTypeOf<
+      Result<ValidLogbook>
+    >();
+    expectTypeOf<LogbookFor<"annex-iii">>().toEqualTypeOf<PrintableLogbook>();
+    expectTypeOf<LogbookFor<"cue-3.11.4">>().toEqualTypeOf<ValidLogbook>();
   });
 
   it("rejects an unknown target", () => {
@@ -228,9 +237,23 @@ describe("the annex-iii target", () => {
     expect(issues(authorised, "annex-iii")).toEqual([]);
   });
 
-  it("prints a seed product known only by its registration number", () => {
+  it("prints a seed product known only by its registration number or authorisation", () => {
     const input = edited(wordedLogbook, { "treatedSeedUses.0.products.0.tradeName": undefined });
     expect(printed(printable(input))).toContain("<td>nº de registro ES-00902</td>");
+    const authorised = edited(input, {
+      "treatedSeedUses.0.products.0.registrationNumber": undefined,
+      "treatedSeedUses.0.products.0.activeSubstance": 123,
+    });
+    expect(printed(printable(authorised))).toContain("<td>Autorización excepcional 123</td>");
+  });
+
+  it("requires the product used on treated seed", () => {
+    expect(
+      issues(edited(wordedLogbook, { "treatedSeedUses.0.products": undefined }), "annex-iii"),
+    ).toEqual(["REQUIRED at treatedSeedUses.0.products (annex-iii)"]);
+    expect(
+      issues(edited(wordedLogbook, { "treatedSeedUses.0.products": [] }), "annex-iii"),
+    ).toEqual(["AT_LEAST_ONE at treatedSeedUses.0.products (model)"]);
   });
 
   it("requires the area treated or fertilised, in hectares", () => {
@@ -372,6 +395,19 @@ describe("the cue-3.11.4 target", () => {
 });
 
 describe("renderCue", () => {
+  it("names the target on the issues of what CUE 3.11.4 requires", () => {
+    const input = edited(fullLogbook, { "fertilisations.0.goodPractices": undefined });
+    const valid = validateLogbook(input);
+    const result = valid.ok ? renderCue(valid.value, { version: "3.11.4" }) : undefined;
+    expect(result?.issues).toEqual([
+      expect.objectContaining({
+        code: "REQUIRED_BY_TARGET",
+        path: ["fertilisations", 0, "goodPractices"],
+        target: "cue-3.11.4",
+      }),
+    ]);
+  });
+
   it("refuses a logbook validated for annex-iii, even past the type system", () => {
     const valid = validateLogbook(fullLogbook, { target: "annex-iii" });
     expect(valid.ok).toBe(true);

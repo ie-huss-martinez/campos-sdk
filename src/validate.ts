@@ -6,7 +6,7 @@ import { Context } from "./validate/context.ts";
 import { readLogbook } from "./validate/logbook.ts";
 
 /** Options for {@link validateLogbook}. */
-export interface ValidateOptions<T extends ValidationTarget = ValidationTarget> {
+export interface ValidateOptions {
   /**
    * Snapshots of the official catalogues, from the application. Every code of
    * a catalogue given here is checked: it must exist, and not have been
@@ -23,7 +23,7 @@ export interface ValidateOptions<T extends ValidationTarget = ValidationTarget> 
    *   holds where it has no FEGA catalogue code. The result renders as HTML
    *   and CSV only.
    */
-  readonly target?: T;
+  readonly target?: ValidationTarget;
 }
 
 /** The logbook {@link validateLogbook} returns for a target. */
@@ -54,10 +54,22 @@ const failed = (issues: readonly Issue[]): { ok: false; issues: readonly Issue[]
  * the model leaves optional names the target. On success, the value is a
  * frozen copy that shares nothing with the input.
  */
-export function validateLogbook<T extends ValidationTarget = "cue-3.11.4">(
+export function validateLogbook(
   input: unknown,
-  options: ValidateOptions<T> = {},
-): Result<LogbookFor<T>> {
+  options: ValidateOptions & { readonly target: "annex-iii" },
+): Result<PrintableLogbook>;
+export function validateLogbook(
+  input: unknown,
+  options?: ValidateOptions & { readonly target?: "cue-3.11.4" },
+): Result<ValidLogbook>;
+export function validateLogbook(
+  input: unknown,
+  options?: ValidateOptions,
+): Result<ValidLogbook | PrintableLogbook>;
+export function validateLogbook(
+  input: unknown,
+  options: ValidateOptions = {},
+): Result<ValidLogbook | PrintableLogbook> {
   // Read each option once: a getter could answer differently the second time.
   const target: unknown = options.target ?? DEFAULT_TARGET;
   const snapshot = options.catalogues;
@@ -83,5 +95,5 @@ export function validateLogbook<T extends ValidationTarget = "cue-3.11.4">(
   if (target === "annex-iii") {
     printOnly.add(logbook);
   }
-  return { ok: true, value: logbook as LogbookFor<T>, issues: [] };
+  return { ok: true, value: logbook as ValidLogbook | PrintableLogbook, issues: [] };
 }

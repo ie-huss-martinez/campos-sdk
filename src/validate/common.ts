@@ -19,6 +19,7 @@ import {
   optional,
   type Path,
   required,
+  requiredFor,
 } from "./read.ts";
 
 /** At most this many records of each kind in one logbook. */
@@ -109,6 +110,25 @@ export const dgcWithArea = (ctx: Context, value: unknown, path: Path): DgcWithAr
   return f === undefined
     ? undefined
     : build<DgcWithArea>({ ...dgcReferenceFields(f), area: optional(f, "area", decimalOf(6, 2)) });
+};
+
+/**
+ * A crop delimitation an activity applies to, with the area concerned, which
+ * Annex III, Part I asks for in hectares: B.f for a treatment, C.b for a
+ * fertilisation. The `annex-iii` target requires it.
+ */
+export const dgcWithTreatedArea = (
+  ctx: Context,
+  value: unknown,
+  path: Path,
+): DgcWithArea | undefined => {
+  const f = fieldsOf(ctx, value, path, [...DGC_REFERENCE_FIELDS, "area"]);
+  return f === undefined
+    ? undefined
+    : build<DgcWithArea>({
+        ...dgcReferenceFields(f),
+        area: requiredFor(f, "area", decimalOf(6, 2), "annex-iii"),
+      });
 };
 
 /** What a crop delimitation reference points at, ignoring the area. */

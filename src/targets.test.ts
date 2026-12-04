@@ -233,6 +233,19 @@ describe("the annex-iii target", () => {
     expect(printed(printable(input))).toContain("<td>nº de registro ES-00902</td>");
   });
 
+  it("requires the area treated or fertilised, in hectares", () => {
+    const input = edited(wordedLogbook, {
+      "treatments.1.dgcs.0.area": undefined,
+      "fertilisations.0.dgcs.0.area": undefined,
+      "irrigations.0.dgcs.0.area": undefined,
+    });
+    expect(issues(input, "annex-iii")).toEqual([
+      "REQUIRED at treatments.1.dgcs.0.area (annex-iii)",
+      "REQUIRED at fertilisations.0.dgcs.0.area (annex-iii)",
+    ]);
+    expect(issues(edited(fullLogbook, { "treatments.0.dgcs.0.area": undefined }))).toEqual([]);
+  });
+
   it("requires a fertilisation's material and how it was applied", () => {
     const input = edited(wordedLogbook, {
       "fertilisations.0.material": undefined,

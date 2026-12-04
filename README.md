@@ -22,7 +22,9 @@ npm install @hussmartinez/campos-sdk
   sowings and harvests to grazing, sales and energy.
 - **Validation** that says which record and field breaks which rule, without
   repeating the rejected value. The one exception is an activity's own `id`,
-  which every issue in that activity carries as `recordId`.
+  which every issue in that activity carries as `recordId`. It checks a logbook
+  for a target: the CUE document, with FEGA's catalogue codes, or the printed
+  logbook of Annex III, which takes words where a record has no code.
 - **CUE JSON** that follows FEGA's common interface (Anexo VI of the SIEX
   technical documentation, document version 3.11.4), ready for a regional IUWS
   endpoint.
@@ -75,6 +77,28 @@ if (printed.ok) {
   save(printed.value.html);
 }
 ```
+
+### Printing without FEGA's catalogue numbers
+
+The CUE document needs FEGA's SIEX catalogue codes for crops, pests, units,
+efficacy and more. The printed logbook doesn't: RD 1311/2012, Annex III,
+Part I asks for them in words. Validate for the `annex-iii` target to print
+from what your records hold, with each code's words in its `…Label` twin
+(`cropLabel`, `unitLabel`, `efficacyLabel`) and a treatment's problems in
+`targets.labels`:
+
+```ts
+const printable = validateLogbook(records, { target: "annex-iii" });
+if (printable.ok) {
+  const printed = renderLogbookHtml(printable.value); // or renderLogbookCsv
+}
+```
+
+The result is a `PrintableLogbook`, which `renderCue` doesn't take. Validating
+the same records for the default target, `cue-3.11.4`, names each FEGA code
+still missing, with `target: "cue-3.11.4"` on the issue. The fields each
+target requires are in
+[ADR 0012](docs/adr/0012-validation-by-target.md).
 
 `renderLogbookCsv` exports the same tables as CSV files, one per table, for
 spreadsheets set up for Spain: UTF-8 with a byte order mark, `;`-separated, every

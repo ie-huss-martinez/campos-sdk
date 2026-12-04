@@ -868,7 +868,7 @@ export const wordedLogbook = {
       id: 502,
       start: "2027-05-03",
       end: "2027-05-03",
-      dgcs: [{ dgc: "7001" }],
+      dgcs: [{ dgc: "7001", area: 1.5 }],
       targets: { labels: ["Mosca de la fruta (CERTCA)"] },
       otherMeasure: { label: "Trampeo masivo", quantity: 50, unitLabel: "trampas/ha" },
       applicators: [
@@ -959,7 +959,7 @@ export const wordedLogbook = {
         phosphorusDose: 0.4,
         phosphorusUnitLabel: "mg/l",
       },
-      dgcs: [{ declaredDgc: "101" }],
+      dgcs: [{ declaredDgc: "101", area: 3.2 }],
     },
   ],
   fertilisationPlans: [

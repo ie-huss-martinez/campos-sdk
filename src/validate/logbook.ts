@@ -37,6 +37,7 @@ import {
   dgcReference,
   dgcReferenceFields,
   dgcWithArea,
+  dgcWithTreatedArea,
   fieldsOf,
   listOf,
   MAX_ID,
@@ -326,7 +327,8 @@ const treatmentDgc =
     );
     return build<TreatmentDgc>({
       ...dgcReferenceFields(f),
-      area: optional(f, "area", decimalOf(6, 2)),
+      // Annex III, Part I, B.f: the area treated, in hectares.
+      area: requiredFor(f, "area", decimalOf(6, 2), "annex-iii"),
       phenologicalStage,
       nurseryProducts,
       covers,
@@ -743,7 +745,7 @@ function fertilisation(
       equipment: optional(f, "equipment", fertiliserEquipment(check)),
       irrigationGoodPractices,
       fertigation: optional(f, "fertigation", fertigation(check)),
-      dgcs: dgcList(f, dgcWithArea),
+      dgcs: dgcList(f, dgcWithTreatedArea),
     });
   });
 }

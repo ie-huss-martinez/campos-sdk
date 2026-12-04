@@ -1077,6 +1077,7 @@ export function readLogbook(
       ),
     );
   };
+  const holdingValue = required(f, "holding", (c, v, p) => holding(c, catalogues, v, p));
   // Annex III, Part I, A.2: the list of the holding's parcels.
   if (ctx.target === "annex-iii") {
     const parcels = f.values.get("parcels");
@@ -1090,7 +1091,7 @@ export function readLogbook(
     }
   }
   return build<Logbook>({
-    holding: required(f, "holding", (c, v, p) => holding(c, catalogues, v, p)),
+    holding: holdingValue,
     cropDelimitations: records("cropDelimitations", cropDelimitation, "code"),
     treatments: records("treatments", treatment, "id"),
     fertilisations: records("fertilisations", fertilisation, "id"),

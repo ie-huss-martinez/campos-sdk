@@ -60,13 +60,13 @@ A check that fails only in CI is a real failure: find its cause, and don't loose
 
 ## How pull requests are reviewed
 
-**The author of a pull request never merges it.** A separate reviewer does, after reading the full diff against the decision records and the official sources it cites. CI must be green on the pull request's current head, no review thread may be open, and nothing "almost right" is merged.
+Every pull request is reviewed against the decision records and the official sources it cites ([ADR 0013](docs/adr/0013-author-self-merge-and-cohesive-prs.md)). CI must be green on the pull request's current head, the branch must be up to date with `main`, every automated or reviewer thread (including CodeRabbit's) must be fixed or answered and resolved, and nothing "almost right" is merged.
 
-**Coding agents** open one pull request at a time, stop and report once its checks are green and its threads are resolved, and start the next change only after it's merged. An agent never reviews or merges a pull request it wrote.
+**Maintainers and coding agents** prefer fewer, cohesive pull requests that deliver a complete piece of work over tiny atomic ones. Once all checks are green, threads are resolved, and the full diff has been checked like a reviewer, the author may squash-merge its own pull request (and Dependabot pull requests). External contributors wait for a maintainer to review and merge.
 
 ## How pull requests are merged
 
-Pull requests are squash-merged into a linear `main`, and the reviewer writes the squash commit message:
+Pull requests are squash-merged into a linear `main` with a curated squash commit message:
 
 - **Title:** the pull request title, followed by the pull request number, such as `feat: validate treatment records (#12)`.
 - **Body:** 2–6 lines of plain prose, wrapped at 72 characters, saying what changed and why. No Markdown headings, checklists or test logs; those belong in the pull request.

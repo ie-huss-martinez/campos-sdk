@@ -8,7 +8,7 @@ Use [`template.md`](template.md) for new records. Name files `NNNN-short-title.m
 
 | # | Decision | Status |
 |---|---|---|
-| [0001](0001-independence-from-the-sdk-family.md) | Independence from the `@hussmartinez` SDK family | Accepted |
+| [0001](0001-independence-from-the-sdk-family.md) | Independence from the `@hussmartinez` SDK family | Accepted; its separate-reviewer clause amended by [0013](0013-author-self-merge-and-cohesive-prs.md) |
 | [0002](0002-scope-and-architecture.md) | Scope and architecture: one model, validated at the boundary, rendered per target | Accepted |
 | [0003](0003-tooling-build-and-release.md) | Tooling, build and release | Accepted; its first-publish token replaced by [0009](0009-first-publish-through-a-placeholder.md) |
 | [0004](0004-official-fega-files.md) | Official FEGA files: what is committed, and on what terms | Accepted |
@@ -20,3 +20,4 @@ Use [`template.md`](template.md) for new records. Name files `NNNN-short-title.m
 | [0010](0010-crop-activities.md) | Crop activities: sowing, harvest, field operations and changes of crop | Accepted; amends [0005](0005-logbook-model-validation-and-cue-api.md) and [0007](0007-csv-export.md) |
 | [0011](0011-plant-protection-off-the-land-and-other-blocks.md) | Plant protection away from the land, and the remaining blocks | Accepted; amends [0005](0005-logbook-model-validation-and-cue-api.md) and [0006](0006-printable-logbook-as-html.md) |
 | [0012](0012-validation-by-target.md) | Validation by target: the CUE document or the printed logbook | Accepted; amends [0005](0005-logbook-model-validation-and-cue-api.md) and [0006](0006-printable-logbook-as-html.md); corrected in 0.3.1 on values the annex doesn't ask for |
+| [0013](0013-author-self-merge-and-cohesive-prs.md) | Author self-merge and cohesive pull requests | Accepted; amends [0001](0001-independence-from-the-sdk-family.md) |

@@ -23,8 +23,8 @@
 ## Making changes
 
 - **Pull requests:** work on a branch and open one focused pull request per change. Never push to `main`.
-- **One pull request at a time:** after opening one, wait until its checks are green on the current head and every review thread is resolved, then stop and report its link, its head commit and a short summary. Start the next change only once it is merged, from an up-to-date `main`.
-- **Never merge your own pull request.** A separate reviewer reads the full diff and squash-merges it. Author and reviewer are always different sessions.
+- **Cohesive pull requests:** prefer fewer, complete pull requests that deliver a whole piece of work (for example model, validation, and renderer together) over tiny atomic PRs. Work one pull request at a time from an up-to-date `main`.
+- **Self-merge when green** ([ADR 0013](docs/adr/0013-author-self-merge-and-cohesive-prs.md)): in this repository, the author may squash-merge its own pull request (and Dependabot PRs) once CI is green on the current head, the branch is up to date with `main`, every review thread (including CodeRabbit) is resolved, and the author has read the full diff as a reviewer. Squash-merge with title `<PR title> (#N)` and a 2–6 line plain-prose body wrapped at 72 characters explaining what changed and why.
 - **Titles:** Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `perf:`, `test:`, `build:`, `ci:`, `chore:`, `revert:`), a lowercase subject, and 65 characters or fewer, for pull request titles and for every commit on a branch. The pull request title becomes the commit on `main`.
 - **Changesets:** a pull request that changes what the package publishes adds one with `pnpm changeset`, written for users. See [CONTRIBUTING.md](CONTRIBUTING.md#changesets).
 - **Descriptions:** what changed, why, and how it was tested, including what was not run.
